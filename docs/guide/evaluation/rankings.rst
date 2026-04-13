@@ -24,11 +24,14 @@ Metrics can be used on their own, but it is usually easiest to use them with
 around data availability, etc., as well as to support metric-specific
 aggregation (see :ref:`eval-collection` for more details).
 
+.. versionchanged:: 2027.1
+
+    The deprecated ``k`` argument for the list length has been removed.
+
 .. versionchanged:: 2026.1
 
     The argument for the list length has changed from ``k`` to ``n``, for
-    consistency across LensKit.  ``k`` is kept as a deprecated alias until
-    2027.1.
+    consistency across LensKit.
 
 .. versionchanged:: 2025.1
 
