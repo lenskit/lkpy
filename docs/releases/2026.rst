@@ -296,6 +296,9 @@ LensKit components and metrics as-is.
   (:issue:`835`).
 - Revised :class:`~lenskit.data.RecQuery` to only accept keyword arguments, and
   removed the legacy ``user_items`` attribute.
+- Removed the deprecated unrated and all-items candidate selectors, in favor of
+  :class:`~lenskit.basic.TrainingItemsCandidateSelector` (:issue:`935`).
+
 
 .. _prefix.dev: https://prefix.dev/channels/lenskit/
 
