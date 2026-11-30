@@ -10,6 +10,10 @@ There are no new major paradigm shifts, though — pipelines, datasets, and
 components work as they do in the 2025 series, but with more features, some
 rough corners polished off the interfaces, and hopefully fewer bugs.
 
+- Added :class:`lenskit.metrics.IPSRBP`, an IPS-weighted rank-biased precision
+  for missing-not-at-random implicit feedback, along with the propensity models
+  it uses (:issue:`1155`).
+
 .. _2026.5.0:
 
 2026.5.0
