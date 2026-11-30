@@ -17,14 +17,14 @@ eval "set -- $POSARGS"
 
 start-group() {
     if [[ $CI_SYSTEM_NAME = woodpecker ]]; then
-        step "$*"
+        msg -step "$*"
     elif [[ $CI ]]; then
         echo "::group::$*"
     fi
 }
 
 end-group() {
-    if [[ $CI ]]; then
+    if [[ $CI && $CI_SYSTEM_NAME != woodpecker ]]; then
         echo ::endgroup::
     fi
 }
