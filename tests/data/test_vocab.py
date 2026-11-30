@@ -12,6 +12,7 @@ import pickle
 from uuid import UUID, uuid4
 
 import numpy as np
+import pandas as pd
 import pyarrow as pa
 
 import hypothesis.strategies as st
@@ -185,7 +186,27 @@ def test_lookup_many_nums(terms: set[int], lookup: list[int]):
     st.sets(id_ints()),
     st.lists(id_ints()),
 )
-def test_lookup_many_nums_null(terms: set[int], lookup: list[int]):
+def test_lookup_many_nums_pandas(terms: set[int], lookup: list[int]):
+    klist = sorted(terms)
+    kpos = dict(zip(klist, range(len(klist))))
+
+    vocab = Vocabulary(terms)
+
+    ls = pd.Series(lookup)
+    nums = vocab.numbers(ls, missing="negative")
+    assert len(nums) == len(lookup)
+    for n, k in zip(nums, lookup):
+        if n < 0:
+            assert k not in terms
+        else:
+            assert n == kpos[k]
+
+
+@given(
+    st.sets(id_ints()),
+    st.lists(id_ints()),
+)
+def test_lookup_many_nums_null_int(terms: set[int], lookup: list[int]):
     klist = sorted(terms)
     kpos = dict(zip(klist, range(len(klist))))
 
@@ -205,7 +226,7 @@ def test_lookup_many_nums_null(terms: set[int], lookup: list[int]):
     st.sets(st.emails()),
     st.lists(st.emails()),
 )
-def test_lookup_many_nums_null(terms: set[str], lookup: list[str]):
+def test_lookup_many_nums_null_str(terms: set[str], lookup: list[str]):
     klist = sorted(terms)
     kpos = dict(zip(klist, range(len(klist))))
 
@@ -247,6 +268,45 @@ def test_all_terms(initial: set[int] | set[str]):
     terms = vocab.terms()
     assert isinstance(terms, np.ndarray)
     assert all(terms == tl)
+
+
+@given(st.sets(st.emails()))
+def test_arrow_string_input(initial: set[str]):
+    input = pa.array(initial, type=pa.string())
+    vocab = Vocabulary(input)
+
+    tl = sorted(initial)
+
+    terms = vocab.terms()
+    assert isinstance(terms, np.ndarray)
+    terms = terms.tolist()
+    assert terms == tl
+
+
+@given(st.sets(st.emails()))
+def test_arrow_string_view_input(initial: set[str]):
+    input = pa.array(initial, type=pa.string_view())
+    vocab = Vocabulary(input)
+
+    tl = sorted(initial)
+
+    terms = vocab.terms()
+    assert isinstance(terms, np.ndarray)
+    terms = terms.tolist()
+    assert terms == tl
+
+
+@given(st.sets(st.emails()))
+def test_arrow_string_view_sorted_input(initial: set[str]):
+    input = pa.array(sorted(initial), type=pa.string_view())
+    vocab = Vocabulary(input, reorder=False)
+
+    tl = sorted(initial)
+
+    terms = vocab.terms()
+    assert isinstance(terms, np.ndarray)
+    terms = terms.tolist()
+    assert terms == tl
 
 
 def test_lots_of_strings(rng: np.random.Generator):

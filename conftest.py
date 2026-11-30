@@ -16,6 +16,7 @@ from numpy.random import Generator, default_rng
 from hypothesis import settings
 from pytest import fixture, register_assert_rewrite, skip
 
+from lenskit.logging._accel import update_log_level  # ruff: ignore[import-private-name]
 from lenskit.parallel import ensure_parallel_init
 from lenskit.random import init_global_rng
 
@@ -27,6 +28,11 @@ from lenskit.testing import ml_100k, ml_ds, ml_ds_unchecked, ml_ratings  # noqa:
 logging.getLogger("numba").setLevel(logging.INFO)
 
 _log = structlog.stdlib.get_logger("lenskit.tests")
+
+if "FORCE_COLOR" in os.environ:
+    del os.environ["FORCE_COLOR"]
+
+
 RNG_SEED = 42
 if "LK_TEST_FREE_RNG" in os.environ:
     warnings.warn("using nondeterministic RNG initialization")
@@ -59,6 +65,16 @@ def rng() -> Generator:
         return default_rng()
     else:
         return default_rng(RNG_SEED)
+
+
+@fixture
+def random():
+    import random
+
+    if RNG_SEED is None:
+        return random.Random()
+    else:
+        return random.Random(RNG_SEED)
 
 
 @fixture(autouse=True)
@@ -96,12 +112,13 @@ def pytest_collection_modifyitems(items):
     # add 'slow' to all 'eval' tests
     for item in items:
         evm = item.get_closest_marker("eval")
-        rdm = item.get_closest_marker("realdata")
+        big = item.get_closest_marker("bigdata")
         slm = item.get_closest_marker("slow")
-        if slm is None and (evm is not None or rdm is not None):
+        if slm is None and (evm is not None or big is not None):
             _log.debug("adding slow mark to %s", item)
             item.add_marker("slow")
 
 
 settings.register_profile("default", deadline=1000)
 ensure_parallel_init()
+update_log_level()

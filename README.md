@@ -118,7 +118,6 @@ just an alternate index view that reduces some package conflicts.
 
 [issues]: https://github.com/lenskit/lkpy/issues
 [workflow]: https://github.com/lenskit/lkpy/wiki/DevWorkflow
-[Mise]: https://mise.jdx.dev
 [hk]: https://hk.jdx.dev
 
 To contribute to LensKit, clone or fork the repository, get to work, and submit
@@ -132,13 +131,20 @@ at <https://lenskit.org>.
 We use [`uv`](https://astral.sh/uv/) for developing LensKit and managing
 development environments. Our `pyproject.toml` file contains the Python
 development dependencies; you also need a working Rust compiler (typically via
-[`rustup`](https://rustup.rs/)). We provide [Mise][] configuration to
-automatically install everything needed, including `uv` and `rust`.
+[`rustup`](https://rustup.rs/)), although `uv sync` will automatically install
+enough of one to build LensKit. You will also need a working C compiler (on
+macOS, install Xcode or the Xcode command-line tools).
 
 The easiest way to work on LensKit is to **use the devcontainer** — in Visual
 Studio Code, Zed, and other editors supporting Dev Containers, just re-open the
 project in a dev container, and the necessary software will be automatically
 installed.
+
+> [!IMPORTANT]
+>
+> If you have a workspace set up with `mise`, remove the `hk` pre-commit hooks
+> by editing `.git/config` and removing the relevant hook lines.  LensKit now
+> uses `prek` (or `pre-commit`) instead of `hk`.
 
 > [!NOTE]
 >
@@ -159,17 +165,12 @@ installed.
 > making sure the development environment works on Windows without the dev
 > container.
 
-If you want to set up yourself, we recommend using [Mise][]:
+If you want to set up yourself, the `uv` dependencies have everything needed:
 
 ```console
-$ mise trust
-$ mise install
 $ uv sync
+$ uv run prek install
 ```
-
-`mise install` will automatically install `uv`, `rust`, development support tools
-and the Git pre-commit hooks (managed with [hk][]). You will also need a working
-C compiler (on macOS, install Xcode or the Xcode command-line tools).
 
 If you want to use a specific Python version, select it with `uv venv` or `uv sync`:
 
@@ -188,7 +189,7 @@ $ uv sync --all-extras
 
 You should always test your changes by running the LensKit test suite:
 
-    uv run pytest tests
+    uv run just test
 
 If you want to use your changes in a LensKit experiment, you can locally install
 your modified LensKit into your experiment's environment. We recommend using
@@ -205,6 +206,7 @@ need to install the modified LensKit into your experiment's repository:
 ## Acknowledgements
 
 This material is based upon work supported by the National Science Foundation
-under Grant No. IIS 17-51278. Any opinions, findings, and conclusions or
-recommendations expressed in this material are those of the author(s) and do not
-necessarily reflect the views of the National Science Foundation.
+under Grant Nos. IIS 17-51278 and 24-15042. Any opinions, findings, and
+conclusions or recommendations expressed in this material are those of the
+author(s) and do not necessarily reflect the views of the National Science
+Foundation.

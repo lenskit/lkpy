@@ -15,6 +15,7 @@ from ._gini import ExposureGini, ListGini
 from ._hit import Hit
 from ._ils import ILS
 from ._ips import IPSRBP
+from ._logrbp import LogRBP, log_rank_biased_precision
 from ._map import AveragePrecision
 from ._pop import MeanPopRank
 from ._pr import Precision, Recall
@@ -43,6 +44,7 @@ __all__ = [
     "GeometricRankWeight",
     "Hit",
     "ListGini",
+    "LogRBP",
     "LogRankWeight",
     "MeanPopRank",
     "PopularityPropensity",
@@ -56,5 +58,6 @@ __all__ = [
     "RecipRank",
     "UniformPropensity",
     "estimate_power_law_gamma",
+    "log_rank_biased_precision",
     "rank_biased_precision",
 ]

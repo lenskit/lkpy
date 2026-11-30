@@ -24,7 +24,9 @@ jobs:
           - "3.12.5"
           - "3.13"
           - "3.14"
-          - "3.14t"
+          - "3.14+freethreaded"
+          - "3.15"
+          - "3.15+freethreaded"
         platform:
           - ubuntu-latest
           - ubuntu-24.04-arm
@@ -37,13 +39,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: jdx/mise-action@v4
-        with:
-          cache: false
-          install: true
+      - name: 🦀 Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
 
       - name: 🕶️ Install uv
-        uses: astral-sh/setup-uv@v8.0.0
+        uses: astral-sh/setup-uv@v10.3.0
         with:
           python-version: ${{ matrix.python }}
           activate-environment: true
@@ -53,7 +53,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           uv_extra=
-          if [[ "${{matrix.python}}" = *t ]]; then
+          if [[ "${{matrix.python}}" = *+freethreaded || "${{matrix.python}}" = 3.15* ]]; then
             uv_extra="--no-extra ray --no-extra tune"
           fi
           uv sync --all-extras $uv_extra --no-default-groups --group test
@@ -75,15 +75,15 @@ jobs:
 
       - name: 🏃🏻‍➡️ Test LKPY
         run: |
-          python -m pytest --verbose --log-file=test.log --durations=25 --cov=src/lenskit --cov-append tests
+          python -m pytest --verbose --log-file=test.log --durations=25 --cov=src/lenskit --cov-append -m 'not eval' tests
 
       - name: 🕺🏻 Test LensKit CLI
         if: runner.os != 'Windows'
         run: |
-          mise run test-cli -- --coverage --cov-append
-        shell: bash -e {0}
+          just test-cli --coverage --cov-append
         env:
           MERMAID_DOCKER: 1
+          LK_TEST_TUNER: no
 
       - name: 📤 Upload coverage to CodeCov
         uses: codecov/codecov-action@v7.0.0
@@ -99,14 +99,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set Mise environment
-        run: |
-          echo 'env = ["extra"]' >.miserc.toml
-
-      - name: Install mise-en-place
-        uses: jdx/mise-action@v4
+      - name: 🦀 Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache: false
+          toolchain: nightly
+          components: llvm-tools
+
+      - name: 🕶️ Install uv
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          activate-environment: true
 
       - name: 📦 Set up Python dependencies
         run: |
@@ -114,7 +117,7 @@ jobs:
 
       - name: 🏃🏻‍➡️ Test LKPY
         run: |
-          mise run test -- --coverage --accel-coverage -- --log-file=test.log
+          just test --coverage --accel-coverage -- --log-level=debug
 
       - name: 📤 Upload coverage to CodeCov
         uses: codecov/codecov-action@v7.0.0
@@ -131,7 +134,7 @@ jobs:
           fetch-depth: 0
 
       - name: 🕶️ Install uv
-        uses: astral-sh/setup-uv@v8.0.0
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: "3.12.5"
           activate-environment: true
@@ -150,7 +153,7 @@ jobs:
 
       - name: 🏃🏻‍➡️ Test LKPY
         run: |
-          python -m pytest --verbose --log-file=test.log --durations=25 --cov=src/lenskit tests
+          python -m pytest --verbose --log-file=test.log --durations=25 --cov=src/lenskit -m 'not eval' tests
 
       - name: 📤 Upload coverage to CodeCov
         uses: codecov/codecov-action@v7.0.0
@@ -166,12 +169,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: jdx/mise-action@v4
-        with:
-          install: false
-
       - name: 🕶️ Install uv
-        uses: astral-sh/setup-uv@v8.0.0
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: "3.12.5"
           activate-environment: true
@@ -188,12 +187,13 @@ jobs:
       - name: 🏃🏻‍➡️ Test LKPY
         run: |
           python -m pytest -vs tests/test_env.py
-          python -m pytest --verbose --log-file=test.log --durations=25 --cov=src/lenskit tests
+          python -m pytest --verbose --log-file=test.log --durations=25 --cov=src/lenskit -m 'not eval' tests
 
       - name: 🕺🏻 Test LensKit CLI
         run: |
-          mise run test-cli -- --coverage --cov-append
-        shell: bash -e {0}
+          just test-cli --coverage --cov-append
+        env:
+          LK_TEST_TUNER: no
 
       - name: 📤 Upload coverage to CodeCov
         uses: codecov/codecov-action@v7.0.0

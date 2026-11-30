@@ -1,7 +1,7 @@
 # :tombi toml-version = "v1.0.0
 [package]
 name = "lenskit"
-version = "2026.3.0-beta2"
+version = "2026.6.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
@@ -28,18 +28,22 @@ rand = "^0.10"
 rand_pcg = "^0.10"
 rustc-hash = "^2.1.1"
 sha1 = "^0.11"
+xxhash-rust = { version = "^0.8", features = ["xxh3"] }
 
 peg = "^0.8"
 serde = { version = "^1.0", features = ["derive"] }
 serde_json = "^1.0"
 
-arrow = { version = "^59", default-features = false, features = ["pyarrow"] }
-arrow-schema = { version = "^59", features = ["serde"] }
+arrow = { version = "^60", default-features = false, features = ["pyarrow"] }
+arrow-schema = { version = "^60", features = ["serde"] }
 ndarray = { version = "^0.17", features = ["rayon"] }
 numpy = "^0.29"
 
 [dev-dependencies]
-ntest = "^0.9"
+ntest = "^0.10"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage,coverage_nightly)"] }
 
 [profile.dev]
 opt-level = 2

@@ -25,6 +25,7 @@ import pyarrow.compute as pc
 import structlog
 from numpy.typing import ArrayLike, NDArray
 from scipy.sparse import csr_array, sparray
+from structlog.stdlib import BoundLogger
 
 from lenskit._accel import data as _data_accel
 from lenskit.diagnostics import DataError, DataWarning
@@ -80,10 +81,14 @@ class DatasetBuilder:
     _log: structlog.stdlib.BoundLogger
     _tables: dict[str, pa.Table | None]
     _vocabularies: dict[str, Vocabulary]
-    _rel_coords: dict[str, _data_accel.CoordinateTable | None]
+    # deduplicators for checking for repeated relationships
+    _rel_repeat: dict[str, _data_accel.TableDedup]
+    # deduplicators for removing exact-duplicate relationships
+    _rel_dedup: dict[str, _data_accel.TableDedup]
 
     def __init__(self, name: str | DataContainer | Dataset | None = None):
-        self._rel_coords = {}
+        self._rel_dedup = {}
+        self._rel_repeat = {}
 
         if isinstance(name, Dataset):
             name._ensure_loaded()
@@ -95,11 +100,6 @@ class DatasetBuilder:
                 n: Vocabulary(name.tables[n].column(id_col_name(n)), name=n)
                 for n in name.schema.entities
             }
-            # reuse _rel_coords if we have them
-            if name._rel_coords is not None:
-                self._rel_coords = {
-                    n: coo.copy() for n, coo in name._rel_coords.items() if coo is not None
-                }
         else:
             self.schema = DataSchema(name=name, entities={"item": EntitySchema()})
             self._tables = {"item": None}
@@ -211,7 +211,7 @@ class DatasetBuilder:
         if isinstance(entities, Mapping):
             e_dict = dict(entities.items())
         else:
-            e_dict = {e: None for e in entities}
+            e_dict = dict.fromkeys(entities)
         enames = list(e_dict.keys())
         if interaction and enames[-1] != "item":
             warnings.warn(
@@ -334,7 +334,11 @@ class DatasetBuilder:
                 table = table.cast(schema)
         elif pa.types.is_integer(ids.type):
             self.schema.entities[cls].id_type = "int"
-        elif pa.types.is_string(ids.type) or pa.types.is_large_string(ids.type):
+        elif (
+            pa.types.is_string(ids.type)
+            or pa.types.is_large_string(ids.type)
+            or pa.types.is_string_view(ids.type)
+        ):
             self.schema.entities[cls].id_type = "str"
         else:
             raise TypeError(f"invalid ID type {ids.type}")
@@ -343,6 +347,9 @@ class DatasetBuilder:
         id_type: pa.DataType = id_field.type
 
         # de-duplicate and sort the IDs
+        if pa.types.is_string_view(ids.type):
+            # FIXME: string views need to be cast to strings first due to lack of sort kernel
+            ids = ids.cast(pa.string())
         ids = pc.unique(ids).sort()
 
         n = len(ids)
@@ -391,6 +398,7 @@ class DatasetBuilder:
         interaction: bool | Literal["default"] = False,
         _warning_parent: int = 0,
         remove_repeats: bool | Literal["exact"] = False,
+        timestamp_unit: Literal["s", "ms", "us", "ns"] | None = None,
     ) -> None:
         """
         Add relationship records to the data set.
@@ -423,6 +431,10 @@ class DatasetBuilder:
             remove_repeats:
                 If ``True``, repeated interactions will be removed. If ``"exact"``,
                 duplicated interactions will be removed.
+            timestamp_unit:
+                The unit of numeric values in the ``timestamp`` column. If omitted,
+                integer units are inferred and floating-point values are assumed to
+                be seconds. Numeric timestamps are converted to Arrow timestamps.
         """
         if isinstance(data, pd.DataFrame):
             table = pa.Table.from_pandas(data, preserve_index=False)
@@ -430,6 +442,8 @@ class DatasetBuilder:
             table = pa.table(data)  # type: ignore
         else:
             table = data
+
+        table = _convert_relationship_timestamps(table, timestamp_unit)
 
         log = self._log.bind(class_name=cls, count=table.num_rows)
 
@@ -451,10 +465,9 @@ class DatasetBuilder:
             )
             rc_def = self.schema.relationships[cls]
 
-        # FIXME: remove this segment when we can make it work
-
-        if allow_repeats and not rc_def.repeats.is_forbidden:
-            rc_def.repeats = AllowableTroolean.PRESENT
+        # don't let us override the schema
+        if allow_repeats and not rc_def.repeats.is_allowed:
+            allow_repeats = False
 
         link_id_cols = set()
         link_nums = {}
@@ -482,6 +495,7 @@ class DatasetBuilder:
             link_nums[num_col_name(alias)] = e_nums
             link_id_cols.add(id_col_name(alias))
 
+        link_num_cols = list(link_nums.keys())
         new_table = pa.table(link_nums)
 
         for col in table.column_names:
@@ -496,69 +510,143 @@ class DatasetBuilder:
             new_table = new_table.filter(link_mask)
         log.debug("adding %d new rows", new_table.num_rows)
 
+        # obtain the current table and unified schema
         cur_table = self._tables[cls]
-
-        # combine the tables to save them
-        incoming_table = new_table
         if cur_table is not None:
-            new_table = pa.concat_tables([cur_table, new_table], promote_options="permissive")
-
-        if remove_repeats is True:
-            new_table = self._remove_repeated_relationships(t=new_table, rel=rc_def)
+            schema = pa.unify_schemas(
+                [cur_table.schema, new_table.schema], promote_options="permissive"
+            )
+            if schema != cur_table.schema:
+                if cur_table.num_rows > 0:
+                    log.warning(
+                        "incoming relationship schema does not match current schema, unifying"
+                    )
+                cur_table = _cast_table(cur_table, schema)
+            if schema != new_table.schema:
+                new_table = _cast_table(new_table, schema)
         else:
-            if remove_repeats == "exact":
-                new_table = self._remove_duplicated_relationships(t=new_table)
-                self._rel_coords[cls] = None
+            schema = new_table.schema
 
-            if rc_def.repeats.is_forbidden:
-                _log.debug("checking for repeated interactions")
-
-                # FIXME: the coordinate table preservation will be out-of-order with
-                # respect to sorted tables. This will not affect correctness for the
-                # purposes of checking if duplicates exist, but will cause problems
-                # if we count on locations for other purposes.  It also can increase
-                # memory use, since the coordinate table keeps a reference to the
-                # pre-sorted data.
-
-                # get the coordinate table for the previously-existing entries
-                coords = self._rel_coords.get(cls, None)
-                if coords is None:
-                    coords = _data_accel.CoordinateTable(len(rc_def.entities))
-                    if cur_table is not None:
-                        _log.debug("building coord table from previous interactions")
-                        coo = cur_table.select(link_nums.keys())
-                        coords.extend(coo.to_batches())
-                        assert len(coo) == len(cur_table)
-                    self._rel_coords[cls] = coords
-
-                # add the new data
-                coords.extend(incoming_table.select(link_nums.keys()).to_batches())
-                n_dupes = len(coords) - coords.unique_count()
-                _log.debug(
-                    "coordinates: %d total, %d unique, %d dupe",
-                    len(coords),
-                    coords.unique_count(),
-                    n_dupes,
-                )
-
-                if n_dupes:
-                    if rc_def.repeats.is_allowed:
-                        _log.debug("found %d repeat interactions", n_dupes)
-                        rc_def.repeats = AllowableTroolean.PRESENT
-                    else:
-                        _log.error(
-                            "found %d forbidden repeat interactions (of %d)",
-                            n_dupes,
-                            new_table.num_rows,
-                        )
-                        raise DataError(
-                            f"repeated interactions not allowed for relationship class {cls}"
-                        )
+        # concatenate and handle de-duplication as desired
+        if remove_repeats == "exact":
+            new_table = self._concat_deduplicate(cls, cur_table, new_table, log)
+        elif remove_repeats:
+            new_table = self._concat_filter(cls, link_num_cols, cur_table, new_table, log)
+        elif rc_def.repeats.is_present and allow_repeats:
+            if cur_table is not None:
+                new_table = pa.concat_tables([cur_table, new_table])
+        else:
+            new_table, n_repeats = self._concat_check(cls, link_num_cols, cur_table, new_table, log)
+            if n_repeats > 0:
+                if allow_repeats:
+                    rc_def.repeats = AllowableTroolean.PRESENT
+                else:
+                    raise DataError(
+                        f"repeated relationships not allowed for relationship class {cls}"
+                    )
 
         log.debug(
             "saving new relationship table", total_rows=new_table.num_rows, schema=new_table.schema
         )
         self._tables[cls] = new_table
+
+    def _concat_deduplicate(
+        self, cls: str, current: pa.Table | None, incoming: pa.Table, log: BoundLogger
+    ) -> pa.Table:
+        """
+        Concatenate after filtering incoming entries for exact duplicates.
+        """
+        dedup = self._rel_dedup.get(cls, None)
+        if dedup is None or dedup.schema != incoming.schema:
+            dedup = _data_accel.TableDedup(incoming.schema)
+            self._rel_dedup[cls] = dedup
+
+        log.debug("de-duplicating incoming relationship table")
+        new_tbl = pa.Table.from_batches(
+            [dedup.dedup_batch(batch) for batch in incoming.to_batches()]
+        )
+        if current is None:
+            return new_tbl
+        else:
+            return pa.concat_tables([current, new_tbl])
+
+    def _concat_check(
+        self,
+        cls: str,
+        columns: list[str],
+        current: pa.Table | None,
+        incoming: pa.Table,
+        log: BoundLogger,
+    ) -> tuple[pa.Table, int]:
+        """
+        Concatenate after checking incoming entries for repeats.
+        """
+        dedup = self._rel_repeat.get(cls, None)
+        if dedup is None:
+            dedup = _data_accel.TableDedup(incoming.schema, columns=columns)
+            self._rel_repeat[cls] = dedup
+
+        n_dupes = 0
+        for batch in incoming.to_batches():
+            n_dupes += dedup.count_duplicates(batch)
+
+        if current is None:
+            return incoming, n_dupes
+        else:
+            return pa.concat_tables([current, incoming]), n_dupes
+
+    def _concat_filter(
+        self,
+        cls: str,
+        columns: list[str],
+        current: pa.Table | None,
+        incoming: pa.Table,
+        log: BoundLogger,
+    ) -> pa.Table:
+        """
+        Concatenate, filtering out repeat interactions.
+        """
+        dedup = self._rel_repeat.get(cls, None)
+
+        # Because filtering is supposed to keep the _latest_ entry, we need to
+        # work backwards. For consistency, we will maintain a `batches` array
+        # of output record batches in reverse order.
+        batches = []
+
+        # fast path: see if we need to do any de-duplication based on the
+        # existing memory from past adds.
+        if dedup is not None:
+            needs_dedup = False
+            for batch in reversed(incoming.to_batches()):
+                if dedup.count_duplicates(batch) > 0:
+                    # we have to deduplicate
+                    needs_dedup = True
+                    break
+                else:
+                    batches.append(batch)
+        else:
+            # if there is no deduplicator, we'll de-duplicate to make one
+            needs_dedup = True
+
+        if needs_dedup:
+            # Removing repeats requires a fresh deduplicator, so that we can
+            # keep the latest entry for each unique value.
+            dedup = _data_accel.TableDedup(incoming.schema, columns=columns)
+            batches = []
+            for batch in reversed(incoming.to_batches()):
+                batches.append(dedup.dedup_batch(batch, reversed=True))
+            if current is not None:
+                for batch in reversed(current.to_batches()):
+                    batches.append(dedup.dedup_batch(batch, reversed=True))
+            self._rel_repeat[cls] = dedup
+
+        elif current is not None:
+            # no de-dup, so just concat with the current array
+            batches += reversed(current.to_batches())
+
+        batches.reverse()
+        new_tbl = pa.Table.from_batches(batches)
+        return new_tbl
 
     def add_interactions(
         self,
@@ -570,6 +658,7 @@ class DatasetBuilder:
         allow_repeats: bool = True,
         default: bool = False,
         remove_repeats: bool | Literal["exact"] = False,
+        timestamp_unit: Literal["s", "ms", "us", "ns"] | None = None,
     ) -> None:
         """
         Add a interaction records to the data set.
@@ -607,6 +696,10 @@ class DatasetBuilder:
             remove_repeats:
                 If ``True``, repeated interactions will be removed. If ``"exact"``,
                 duplicated interactions will be removed.
+            timestamp_unit:
+                The unit of numeric values in the ``timestamp`` column. If omitted,
+                integer units are inferred and floating-point values are assumed to
+                be seconds. Numeric timestamps are converted to Arrow timestamps.
         """
         self.add_relationships(
             cls,
@@ -617,6 +710,7 @@ class DatasetBuilder:
             interaction="default" if default else True,
             _warning_parent=1,
             remove_repeats=remove_repeats,
+            timestamp_unit=timestamp_unit,
         )
 
     def filter_interactions(
@@ -712,7 +806,7 @@ class DatasetBuilder:
             tbl = tbl.join(remove, remove.column_names, join_type="left anti")
 
         self._tables[cls] = tbl
-        self._rel_coords[cls] = None
+        self._rel_dedup[cls] = None
 
     def binarize_ratings(
         self,
@@ -760,14 +854,23 @@ class DatasetBuilder:
             raise ValueError("method must be 'zero' or 'remove'")
 
         self._tables[cls] = tbl
-        self._rel_coords[cls] = None
+        self._clear_rel_caches(cls)
 
     def clear_relationships(self, cls: str):
         """
         Remove all records for a specified relationship class.
         """
         self._tables[cls] = _empty_rel_table(self.schema.relationships[cls].entity_class_names)
-        self._rel_coords[cls] = None
+        self._clear_rel_caches(cls)
+
+    def _clear_rel_caches(self, cls: str):
+        """
+        Clear the relationship caches for a specified class.
+        """
+        if cls in self._rel_repeat:
+            del self._rel_repeat[cls]
+        if cls in self._rel_dedup:
+            del self._rel_dedup[cls]
 
     @overload
     def add_scalar_attribute(
@@ -1140,7 +1243,7 @@ class DatasetBuilder:
 
                 tables[n] = t
 
-        return DataContainer(self.schema.model_copy(), tables, _rel_coords=self._rel_coords)
+        return DataContainer(self.schema.model_copy(), tables)
 
     def save(self, path: str | PathLike[str]):
         """
@@ -1153,23 +1256,6 @@ class DatasetBuilder:
         """
         container = self.build_container()
         container.save(path)
-
-    def _remove_duplicated_relationships(self, t: pa.Table) -> pa.Table:
-        temp_df = t.to_pandas()
-        temp_df.drop_duplicates(inplace=True)
-        t = pa.Table.from_pandas(temp_df, preserve_index=False)
-        return t
-
-    def _remove_repeated_relationships(self, t: pa.Table, rel: RelationshipSchema) -> pa.Table:
-        if "timestamp" in t.column_names:
-            t = t.sort_by([("timestamp", "ascending")])
-        t_modified = t.add_column(0, "_row_number", pa.array(np.arange(t.num_rows)))
-        t_modified = t_modified.group_by(
-            [entity + "_num" for entity in rel.entity_class_names]
-        ).aggregate([("_row_number", "max")])
-        t_modified = t_modified.sort_by([("_row_number_max", "ascending")])
-        t = t.take(t_modified.column("_row_number_max"))
-        return t
 
     def _validate_entity_name(self, entity_name: str):
         if entity_name.startswith("_"):
@@ -1228,6 +1314,85 @@ def _empty_rel_table(types: list[str]) -> pa.Table:
     return pa.table({num_col_name(t): pa.array([], pa.int32()) for t in types})
 
 
+_TIMESTAMP_UNITS: tuple[Literal["s", "ms", "us", "ns"], ...] = (
+    "s",
+    "ms",
+    "us",
+    "ns",
+)
+_TIMESTAMP_UNIT_FACTORS: dict[Literal["s", "ms", "us", "ns"], int] = {
+    "s": 1,
+    "ms": 1_000,
+    "us": 1_000_000,
+    "ns": 1_000_000_000,
+}
+_TIMESTAMP_MIN_SECONDS = int(dt.datetime.fromisoformat("1900-01-01T00:00:00+00:00").timestamp())
+_TIMESTAMP_MAX_SECONDS = int(dt.datetime.fromisoformat("2100-01-01T00:00:00+00:00").timestamp())
+
+
+def _convert_relationship_timestamps(
+    table: pa.Table,
+    timestamp_unit: Literal["s", "ms", "us", "ns"] | None,
+) -> pa.Table:
+    if timestamp_unit is not None and timestamp_unit not in _TIMESTAMP_UNITS:
+        raise ValueError(f"invalid timestamp unit {timestamp_unit!r}")
+
+    column_idx = table.schema.get_field_index("timestamp")
+    if column_idx < 0:
+        return table
+
+    timestamps = table.column(column_idx)
+    column_type = timestamps.type
+    if pa.types.is_timestamp(column_type):
+        return table
+
+    if pa.types.is_null(column_type):
+        converted = pa.nulls(len(timestamps), pa.timestamp(timestamp_unit or "s"))
+    elif pa.types.is_floating(column_type):
+        values = pc.if_else(
+            pc.is_nan(timestamps),
+            pa.scalar(None, column_type),
+            timestamps,
+        )
+        if timestamp_unit is None:
+            values = pc.multiply(values, 1_000)
+            timestamp_unit = "ms"
+        values = pc.cast(pc.round(values), pa.int64())
+        converted = pc.cast(values, pa.timestamp(timestamp_unit))
+    elif pa.types.is_integer(column_type):
+        timestamp_unit = timestamp_unit or _infer_timestamp_unit(timestamps)
+        converted = pc.cast(timestamps, pa.timestamp(timestamp_unit))
+    else:
+        return table
+
+    return table.set_column(column_idx, "timestamp", converted)
+
+
+def _infer_timestamp_unit(
+    timestamps: pa.ChunkedArray,
+) -> Literal["s", "ms", "us", "ns"]:
+    valid_count = len(timestamps) - timestamps.null_count
+    if valid_count == 0:
+        return "s"
+
+    # Loss of integer precision is harmless for this coarse range check, and
+    # permitting it lets us inspect microsecond and nanosecond epoch values.
+    values = pc.cast(timestamps, pa.float64(), safe=False)
+    for unit in _TIMESTAMP_UNITS:
+        factor = _TIMESTAMP_UNIT_FACTORS[unit]
+        in_range = pc.and_(
+            pc.greater_equal(values, float(_TIMESTAMP_MIN_SECONDS * factor)),
+            pc.less(values, float(_TIMESTAMP_MAX_SECONDS * factor)),
+        )
+        in_range_count = pc.sum(pc.fill_null(in_range, False)).as_py() or 0
+        if in_range_count / valid_count >= 0.95:
+            return unit
+
+    raise ValueError(
+        "could not infer timestamp unit because fewer than 95% of values fall between 1900 and 2099"
+    )
+
+
 def _conform_time(time: float | str | dt.datetime, col_type: pa.DataType):
     if isinstance(time, str):
         time = dt.datetime.fromisoformat(time)
@@ -1244,3 +1409,10 @@ def _conform_time(time: float | str | dt.datetime, col_type: pa.DataType):
         return time.timestamp()
 
     return time
+
+
+def _cast_table(table: pa.Table, schema: pa.Schema) -> pa.Table:
+    for c in schema.names:
+        if c not in table.column_names:
+            table = table.append_column(c, pa.nulls(len(table), schema.field(c).type))
+    return table.cast(schema)

@@ -18,14 +18,14 @@ import numpy as np
 
 import hypothesis.strategies as st
 
-from ._arrays import coo_arrays, scored_lists, sparse_arrays, sparse_tensors
+from ._arrays import coo_arrays, scored_lists, sparse_arrays
 from ._components import BasicComponentTests, ScorerTests
 from ._movielens import (
     DemoRecs,
     demo_recs,
     ml_20m,
     ml_100k,
-    ml_100k_zip,
+    ml_100k_dir,
     ml_ds,
     ml_ds_unchecked,
     ml_ratings,
@@ -42,7 +42,7 @@ __all__ = [
     "demo_recs",
     "ml_20m",
     "ml_100k",
-    "ml_100k_zip",
+    "ml_100k_dir",
     "ml_ds",
     "ml_ds_unchecked",
     "ml_ratings",
@@ -52,7 +52,6 @@ __all__ = [
     "scored_lists",
     "set_env_var",
     "sparse_arrays",
-    "sparse_tensors",
 ]
 
 

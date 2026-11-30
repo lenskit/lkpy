@@ -1,3 +1,6 @@
+from collections.abc import Sequence
+from typing import Literal
+
 import numpy as np
 import pyarrow as pa
 from pydantic import JsonValue
@@ -37,8 +40,16 @@ def dense_cooc(
     *,
     diagonal: bool = True,
 ) -> AccelTask[np.ndarray[tuple[int, int], np.dtype[np.float32]]]: ...
-def scatter_array(dst: _A, idx: pa.Array, src: _A) -> _A: ...
-def scatter_array_empty(dst_size: int, idx: pa.Array, src: _A) -> _A: ...
+def scatter_array(dst: _A, idx: pa.Array, src: _A) -> _A:
+    """
+    Create a new array merging a base array with the scattered content of a second array.
+    """
+
+def scatter_array_empty(dst_size: int, idx: pa.Array, src: _A) -> _A:
+    """
+    Scatter array elements into a new, otherwise-empty array.
+    """
+
 def sample_negatives(
     coords: CoordinateTable,
     rows: np.ndarray[tuple[int], np.dtype[np.int32]],
@@ -58,9 +69,26 @@ class IDIndex:
     """
     def __init__(self, ids: pa.Array | None = None): ...
     def get_index(self, id: ID) -> int: ...
-    def get_indexes(self, ids: pa.Array) -> pa.Array: ...
+    def get_indexes(self, ids: pa.Array) -> pa.Int32Array: ...
     def id_array(self) -> pa.Array: ...
     def __len__(self) -> int: ...
+
+class TableDedup:
+    def __init__(
+        self,
+        schema: pa.Schema,
+        *,
+        columns: Sequence[str] | None = None,
+        row_compare: Literal["hash", "full", "short-hash"] = "hash",
+    ): ...
+    @property
+    def columns(self) -> Sequence[str] | None: ...
+    @property
+    def schema(self) -> pa.Schema: ...
+    @property
+    def unique_count(self) -> int: ...
+    def dedup_batch(self, batch: pa.RecordBatch, *, reversed: bool = False) -> pa.RecordBatch: ...
+    def count_duplicates(self, batch: pa.RecordBatch) -> int: ...
 
 class CoordinateTable:
     def __init__(self, dims: int): ...

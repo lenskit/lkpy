@@ -42,8 +42,10 @@ class FlexMFModel(nn.Module):
     layers: int
     _layer_scale: float
 
-    u_bias: nn.Embedding | None = None
-    i_bias: nn.Embedding | None = None
+    # no class-level defaults for submodules: they would shadow the modules
+    # that nn.Module registers, so attribute lookup would always return None.
+    u_bias: nn.Embedding | None
+    i_bias: nn.Embedding | None
     u_embed: nn.Embedding
     i_embed: nn.Embedding
 
@@ -73,8 +75,12 @@ class FlexMFModel(nn.Module):
         # user and item bias terms
         if user_bias:
             self.u_bias = nn.Embedding(n_users, 1, sparse=sparse)
+        else:
+            self.u_bias = None
         if item_bias:
             self.i_bias = nn.Embedding(n_items, 1, sparse=sparse)
+        else:
+            self.i_bias = None
 
         # user and item embeddings
         self.u_embed = nn.Embedding(n_users, e_size, sparse=sparse)
@@ -119,6 +125,31 @@ class FlexMFModel(nn.Module):
 
         self.i_embed.weight.data[items, :] = 0
 
+    def item_vectors(self, items: Tensor) -> Tensor:
+        """
+        Get the item vectors used for scoring.
+        """
+        if self.i_layers is not None:
+            return self.i_layers[:, items, :].sum(0) * self._layer_scale
+        else:
+            return self.i_embed(items)
+
+    def score_user_vector(self, user_vector: Tensor, items: Tensor) -> Tensor:
+        """
+        Score items against a supplied user vector.
+        """
+        zero = torch.tensor(0.0, device=self.device)
+
+        if self.i_bias is not None:
+            ib = self.i_bias(items).reshape(items.shape)
+        else:
+            ib = zero
+
+        ivec = self.item_vectors(items)
+        ips = vecdot(user_vector, ivec)
+
+        return ib + ips
+
     def update_convolution(self, ui_mat: Tensor, iu_mat: Tensor):
         """
         Update the convolution layers.
@@ -143,7 +174,7 @@ class FlexMFModel(nn.Module):
         self.i_layers = torch.stack(i_layers)
 
     def forward(self, user: Tensor, item: Tensor, *, return_norm: bool = False):
-        """
+        r"""
         Matrix factorization forward pass.
 
         This can be applied to batches of size :math:`B` or to a set of items
@@ -153,7 +184,7 @@ class FlexMFModel(nn.Module):
             user:
                 The user number(s), typically of size :math:`1` or :math:`B`.
             item:
-                The items, typically of size :math:`B` or :math:`B \\times k`
+                The items, typically of size :math:`B` or :math:`B \times k`
                 (to score :math:`k` items for each user).
             return_norm:
                 If ``True``, return the L2 norms of the parameters affecting

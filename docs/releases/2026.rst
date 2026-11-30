@@ -10,6 +10,53 @@ There are no new major paradigm shifts, though — pipelines, datasets, and
 components work as they do in the 2025 series, but with more features, some
 rough corners polished off the interfaces, and hopefully fewer bugs.
 
+- Added :class:`lenskit.metrics.IPSRBP`, an IPS-weighted rank-biased precision
+  for missing-not-at-random implicit feedback, along with the propensity models
+  it uses (:issue:`1155`).
+
+.. _2026.5.0:
+
+2026.5.0
+~~~~~~~~
+
+Ffith feature release in 2026, with more feature updates and bug fixes.  A full list of
+fixed issues and merged PRs is on `milestone 2026.5`_.
+
+- Added Python 3.15 to the test matrix (:issue:`1231`, :pr:`1235`).
+- Removed dependency on the ``xopen`` crate, introducing :func:`lenskit.data.xopen` with comparable functionality and no external dependencies on Python 3.15 (:issue:`1238`, :pr:`1239`).
+- Added support for Optuna 5 (:pr:`1234`)
+- Added :class:`~lenskit.metrics.ranking.LogRBP` metric to compute and average RBP in log-space for greater stability (:issue:`1159`, :pr:`1236`, first contribution by :user:`GBX-Max1220`).
+- Added support for new :class:`~lenskit.metrics.ranking.LogRBP` as a tuning objective (:pr:`1249`).
+- Allow input ranks to be optionally preserved when selecting and reranking item lists (:issue:`1243`, :pr:`1244`).
+- Added option to exclude history lookup from a recommendation pipeline, useful when the pipeline will always be called with history in the queries (:issue:`1217`, :pr:`1229`).
+- Dependency updates to test against PyTorch 3.15 and Pandas 3.1.0 (:pr:`1248`, :pr:`1233`, :pr:`1245`).
+- Added experimental support for neural CF to :ref:`flexmf` (:issue:`944`, :pr:`1093`).
+- Add support for Arrow ``StringView`` arrays for entity IDs (:issue:`1258`, :pr:`1259`).
+- Internal refactorings and some new internal support code.
+
+.. _milestone 2026.5: https://github.com/lenskit/lkpy/milestone/30
+
+.. _2026.4.0:
+
+2026.4.0
+~~~~~~~~
+
+Fourth feature release in 2026, with more feature updates and bug fixes.  A full list of
+fixed issues and merged PRs is on `milestone 2026.4`_.
+
+- 🐞 Fixed bug in :meth:`lenskit.data.ItemList.top_n` that returned ordered lists with incorrect ranks (:issue:`1224`, :pr:`1221`, :pr:`1226`).
+- Made pipeline schemas more strict to catch misconfiguration errors (:pr:`1193`).
+- Published JSON schemas for configuration and tuning files (:pr:`1194`).
+- Added diagnostics for power measurement to ``lenskit doctor`` (:issue:`1186`, :pr:`1189`).
+- Added AMBAR dataset import (:issue:`1142`).
+- Simplified missing history warnings (:issue:`804`, :pr:`1209`, first contribution by :user:`appleweiping`).
+- Automatically convert timestamps from numeric to timestamp types when importing interactions (:issue:`1183`, :pr:`1210`).
+- Added inference-time mean pooling for new user activity to FlexMF (:issue:`934`, :pr:`1201`)
+- Several test and CI refactors, including managing code policies with ``prek``/``pre-commit`` instead of ``hk``.
+- Update Rust and Python dependencies
+
+.. _milestone 2026.4: https://github.com/lenskit/lkpy/milestone/29
+
 .. _2026.3.0:
 
 2026.3.0
@@ -34,7 +81,7 @@ fixed issues and merged PRs is on `milestone 2026.3`_.
 - Upgraded to Ruff 0.16 and fixed new default lints, including upgrade lints (:pr:`1161`). This also improves the handling modern type aliases in a few places.
 - Reworked type checking logic in the pipeline to fix type bugs with NumPy 2.5, and hopefully reduce brittleness (:pr:`1120`).
 - Added initial support for importing Steam user/item data
-  (:py:mod:`lenskit.data.sources.steam`, :pr:`1111`).
+  (:py:mod:`lenskit.data.sources.steam`, :pr:`1111`, :pr:`1178`).
 - Support simultaneous multithreaded running in accelerator tasks (:issue:`1124`, :pr:`1125`).
 - Fix Torch compilation support bugs (:pr:`1113`).
 - Optuna fixes for random seeds, continuing when a trial fails, collecting results (:pr:`1132`, :pr:`1134`).
@@ -46,9 +93,7 @@ fixed issues and merged PRs is on `milestone 2026.3`_.
 - Certain per-request warnings in batch inference are now aggregated (:issue:`1113`, :pr:`1168`).
 - Added :class:`lenskit.metrics.UniqueItemCount` (:issue:`1005`, :pr:`1169`).
 - Added support for ``interaction="default"`` to :meth:`~lenskit.data.DatasetBuilder.add_relationship_class` (:pr:`1174`).
-- Added :class:`lenskit.metrics.IPSRBP`, an IPS-weighted rank-biased precision
-  for missing-not-at-random implicit feedback, along with the propensity models
-  it uses (:issue:`1155`).
+- Fix Steam dataset import to properly import interactions (previously was incomplete and broken, :issue:`1176`, :pr:`1179`).
 
 .. _milestone 2026.3: https://github.com/lenskit/lkpy/milestone/28?closed=1
 

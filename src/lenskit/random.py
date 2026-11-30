@@ -27,6 +27,22 @@ if TYPE_CHECKING:  # avoid circular import
 
     from lenskit.data import RecQuery
 
+__all__ = [
+    "ConfiguredSeed",
+    "DerivableSeed",
+    "RNGFactory",
+    "RNGInput",
+    "RNGLike",
+    "SeedDependency",
+    "SeedLike",
+    "derivable_rng",
+    "init_global_rng",
+    "load_seed",
+    "make_seed",
+    "random_generator",
+    "set_global_rng",
+]
+
 type SeedLike = int | Sequence[int] | np.random.SeedSequence
 """
 Type for RNG seeds (see `SPEC 7`_).
@@ -148,7 +164,7 @@ def init_global_rng(
         random.seed(int(int_seed))
 
     if seed_numpy:
-        np.random.seed(int_seed)
+        np.random.seed(int_seed)  # ruff: ignore[numpy-legacy-random]
 
     if seed_pytorch:
         import torch

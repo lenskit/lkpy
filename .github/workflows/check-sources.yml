@@ -1,10 +1,10 @@
 name: Static Checks
 on:
-  push:
-    branches:
-      - main
-      - series/*
-      - future/*
+  # push:
+  #   branches:
+  #     - main
+  #     - series/*
+  #     - future/*
   pull_request:
 
 concurrency:
@@ -22,14 +22,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 🧑🏻‍💻 Set up mise
-        uses: jdx/mise-action@v4
+      - name: 🦀 Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache: false
+          components: rustfmt
 
-      - name: ✅ Check that pre-commit is clean
-        run: |
-          hk check --all
+      - name: 🕶️ Install uv
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Check that commit is clean
+        uses: j178/prek-action@5337cb91e0fa35a7ff31b9ca345126d8bbbcdf16 # v2.0.6
 
   lint:
     name: Annotate with lint failures
@@ -42,7 +46,7 @@ jobs:
           fetch-depth: 0
 
       - name: 🕶️ Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: "3.14"
           activate-environment: true

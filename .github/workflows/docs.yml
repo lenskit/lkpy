@@ -29,22 +29,22 @@ jobs:
           fetch-depth: 0
 
       - name: 🕶️ Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: "3.14"
           activate-environment: true
 
       - name: 📦 Set up Python dependencies
         run: |
-          uv sync --only-group doc
+          uv sync --group doc --no-default-groups
 
       - id: docs
         name: "📚 Build documentation site"
         run: |
-          sphinx-build docs build/doc
+          just build-docs
 
       - name: "📤 Package documentation site"
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lenskit-docs
           path: build/doc
@@ -81,7 +81,7 @@ jobs:
           ref: version/stable
 
       - name: "📥 Fetch documentation package"
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: lenskit-docs
           path: build/doc
@@ -134,7 +134,7 @@ jobs:
           fetch-depth: 0
 
       - name: 🕶️ Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: "3.12.5"
           activate-environment: true
@@ -142,7 +142,7 @@ jobs:
       - name: 📦 Set up Python dependencies (Unix)
         if: runner.os != 'Windows'
         run: |
-          uv sync --all-extras --no-default-groups --group test --group doc  --group demo
+          uv sync --all-extras --no-default-groups --group test --group doc --group demo
 
       - name: Cache ML data
         uses: actions/cache@v4
@@ -154,7 +154,7 @@ jobs:
 
       - name: Download ML data
         run: |
-          coverage run --source=src/lenskit -m lenskit data fetch -D data --movielens ml-100k ml-1m ml-10m ml-20m
+          coverage run --source=src/lenskit -m lenskit data fetch -D data --movielens ml-1m ml-10m ml-20m
 
       - name: 📕 Validate code examples
         run: |
