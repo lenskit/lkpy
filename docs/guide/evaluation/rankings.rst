@@ -112,7 +112,7 @@ Estimate propensities from the training data, not from the test data being
 measured: the unbiasedness argument holds them fixed with respect to the
 observations they weight.
 
-.. versionadded:: 2026.3
+.. versionadded:: 2026.6
 
 Beyond Accuracy
 ~~~~~~~~~~~~~~~
