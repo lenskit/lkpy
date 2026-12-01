@@ -60,7 +60,7 @@ class RankingMetricBase(Metric):
         else:
             return name
 
-    def truncate(self, items: ItemList):
+    def truncate(self, items: ItemList) -> ItemList:
         """
         Truncate an item list if it is longer than :attr:`n`.
         """
