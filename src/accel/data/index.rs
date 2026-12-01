@@ -78,7 +78,15 @@ impl IDIndex {
             DataType::Utf8View => Box::new(IndirectHashTable::from_unique(
                 StringContentArray::new(ids.as_string_view().clone()),
             )?),
-            // TODO: add support for binaries
+            DataType::Binary => Box::new(IndirectHashTable::from_unique(StringContentArray::new(
+                ids.as_binary::<i32>().clone(),
+            ))?),
+            DataType::LargeBinary => Box::new(IndirectHashTable::from_unique(
+                StringContentArray::new(ids.as_binary::<i64>().clone()),
+            )?),
+            DataType::BinaryView => Box::new(IndirectHashTable::from_unique(
+                StringContentArray::new(ids.as_binary_view().clone()),
+            )?),
             _ => {
                 return Err(PyTypeError::new_err(format!(
                     "unsupported ID type {}",

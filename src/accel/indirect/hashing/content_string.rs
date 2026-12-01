@@ -7,10 +7,10 @@
 use std::hash::{Hash, Hasher};
 
 use arrow::array::{
-    Array, ArrayData, AsArray, GenericStringArray, OffsetSizeTrait, StringBuilder, StringViewArray,
-    make_array,
+    Array, ArrayData, AsArray, GenericByteArray, GenericByteViewArray, StringBuilder, make_array,
 };
 use arrow::compute::cast;
+use arrow::datatypes::{ByteArrayType, ByteViewType};
 use arrow::pyarrow::PyArrowType;
 use arrow_schema::DataType;
 use log::*;
@@ -23,7 +23,7 @@ use super::{IndirectHashContent, IndirectSearcher};
 /// Helper trait for accessing string arrays.
 pub trait StringAccess {
     fn len(&self) -> usize;
-    fn value(&self, idx: usize) -> &str;
+    fn value(&self, idx: usize) -> &[u8];
 }
 
 /// ID array implementation for string IDs.
@@ -132,25 +132,30 @@ fn compare_array_idx<A: StringAccess>(
     v1 == v2
 }
 
-impl<O> StringAccess for GenericStringArray<O>
+impl<T> StringAccess for GenericByteArray<T>
 where
-    O: OffsetSizeTrait,
+    T: ByteArrayType,
+    T::Native: AsRef<[u8]>,
 {
     fn len(&self) -> usize {
         Array::len(self)
     }
 
-    fn value(&self, idx: usize) -> &str {
-        GenericStringArray::value(self, idx)
+    fn value(&self, idx: usize) -> &[u8] {
+        GenericByteArray::value(self, idx).as_ref()
     }
 }
 
-impl StringAccess for StringViewArray {
+impl<T> StringAccess for GenericByteViewArray<T>
+where
+    T: ByteViewType,
+    T::Native: AsRef<[u8]>,
+{
     fn len(&self) -> usize {
         Array::len(self)
     }
 
-    fn value(&self, idx: usize) -> &str {
-        StringViewArray::value(self, idx)
+    fn value(&self, idx: usize) -> &[u8] {
+        GenericByteViewArray::value(self, idx).as_ref()
     }
 }
