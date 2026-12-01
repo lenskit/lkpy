@@ -8,6 +8,21 @@ _info:
 update-bib:
     curl -fL -o docs/lenskit.bib "{{ BBT_URL }}"
 
+[group("clean")]
+clean: clean-build clean-coverage
+
+# clean the build artifacts
+[group("clean")]
+clean-build:
+    cargo clean
+    rm -rf build src/lenskit/_accel.*.so
+
+# clean test coverage
+[group("clean")]
+clean-coverage:
+    rm -rf .coverage-prof *.profraw *.prof lcov.info
+    rm -rf .coverage coverage.xml coverage.lcov lcov.info
+
 # Print LensKit version information
 [arg('out', long="github", value='gh')]
 version out='default':
