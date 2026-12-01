@@ -9,9 +9,10 @@ from __future__ import annotations
 from typing import Literal, override
 
 import numpy as np
-import pandas as pd
+from numpy.typing import NDArray
+from scipy.stats import rankdata
 
-from lenskit.data import Dataset, ItemList
+from lenskit.data import Dataset, ItemList, Vocabulary
 
 from ._base import ListMetric, RankingMetricBase
 
@@ -45,7 +46,8 @@ class MeanPopRank(ListMetric, RankingMetricBase):
         Caller
     """
 
-    item_ranks: pd.Series[float]
+    items: Vocabulary
+    item_ranks: NDArray[np.float64]
 
     def __init__(
         self,
@@ -59,18 +61,28 @@ class MeanPopRank(ListMetric, RankingMetricBase):
         stats = data.item_stats()
         match count:
             case "users":
-                counts = stats["user_count"]
+                counts = stats["user_count"].values
             case "interactions":
-                counts = stats["count"]
+                counts = stats["count"].values
             case _:  # pragma: nocover
                 raise ValueError(f"invalid count {count}")
 
-        # If we just computed quantiles, items with count 0 would have a small positive
-        # count. Let's quantile the positive items, then add back in zeros.
-        pos = counts[counts > 0]
-        ranks = pos.rank(method="average", ascending=True)
-        ranks /= len(pos)
-        self.item_ranks = ranks.reindex(counts.index, fill_value=0)
+        # item stats are aligned with vocabulary, so this will be true
+        assert len(counts) == data.item_count
+
+        # If we just computed quantiles, items with count 0 would have a small
+        # positive count. Let's quantile just the positive items, filling in to
+        # an array of zeros.
+        ranks = np.zeros(len(counts))
+        pos_mask = counts > 0
+        n_pos = np.sum(pos_mask)
+
+        pos_ranks = rankdata(counts[pos_mask], method="average")
+        pos_ranks /= n_pos
+        ranks[pos_mask] = pos_ranks
+
+        self.items = data.items
+        self.item_ranks = ranks
 
     @override
     def measure_list(self, recs: ItemList, test: ItemList) -> float:
@@ -79,6 +91,6 @@ class MeanPopRank(ListMetric, RankingMetricBase):
         if nrecs == 0:
             return np.nan
 
-        items = recs.ids()
-        ranks = self.item_ranks.reindex(items, fill_value=0)
+        item_nums = recs.numbers(vocabulary=self.items, missing="negative")
+        ranks = self.item_ranks[item_nums[item_nums >= 0]]
         return ranks.mean()
