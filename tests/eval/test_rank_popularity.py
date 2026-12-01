@@ -6,8 +6,9 @@
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 
-from pytest import approx
+from pytest import approx, mark
 
 from lenskit.data import Dataset, ItemList
 from lenskit.metrics.ranking import MeanPopRank
@@ -60,3 +61,37 @@ def test_mpr_random(ml_ds: Dataset, rng: np.random.Generator):
     counts = counts[counts > 0]
     ranks = counts.rank(method="average", ascending=True) / len(counts)
     assert mpr == approx(ranks.reindex(items, fill_value=0).mean(), rel=1.0e-3)
+
+
+@mark.benchmark()
+def test_mpr_matched_id_types(ml_ds: Dataset, rng: np.random.Generator, benchmark):
+    assert ml_ds.items.id_array().type == pa.int32()
+
+    metric = MeanPopRank(ml_ds)
+
+    ids = rng.choice(ml_ds.items.ids(format="numpy"), 100, replace=False)
+    recs = ItemList(ids)
+    test = ItemList()
+
+    def measure():
+        metric.measure_list(recs, test)
+
+    benchmark(measure)
+
+
+@mark.benchmark()
+def test_mpr_mismatched_id_types(ml_ds: Dataset, rng: np.random.Generator, benchmark):
+    "Benchmark for mismatched ID types (#1207)"
+    assert ml_ds.items.id_array().type == pa.int32()
+
+    metric = MeanPopRank(ml_ds)
+
+    ids = rng.choice(ml_ds.items.ids(format="numpy"), 100, replace=False)
+    ids = np.require(ids, dtype=np.int64)
+    recs = ItemList(ids)
+    test = ItemList()
+
+    def measure():
+        metric.measure_list(recs, test)
+
+    benchmark(measure)
