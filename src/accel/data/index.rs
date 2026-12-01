@@ -9,7 +9,9 @@
 use std::sync::Arc;
 use std::{convert::Infallible, hash::Hash};
 
+use arrow::array::ArrayRef;
 use arrow_schema::DataType;
+use pyo3::exceptions::PyValueError;
 use pyo3::types::PyInt;
 use pyo3::{
     exceptions::{PyOverflowError, PyTypeError},
@@ -27,6 +29,8 @@ use crate::indirect::hashing::content_string::StringContentArray;
 use crate::indirect::hashing::{IndirectHashTable, PositionLookup};
 
 /// Arrow-based ID index.
+///
+/// This is similar to a Pandas `Index`, but it uses an Arrow array.
 #[pyclass(module = "lenskit._accel.data")]
 pub struct IDIndex {
     /// The array of IDs.
@@ -59,8 +63,7 @@ impl IDIndex {
     }
 
     /// Create an ID index from an array of data.
-    fn from_data(data: PyArrowType<ArrayData>) -> PyResult<Self> {
-        let ids = make_array(data.0);
+    fn from_ids(ids: ArrayRef) -> PyResult<Self> {
         let index: Box<dyn PositionLookup + Sync + Send> = match ids.data_type() {
             DataType::Null if ids.is_empty() => return Ok(Self::empty()),
             DataType::Int16 => prim_tbl::<Int16Type>(&ids)?,
@@ -107,7 +110,13 @@ impl IDIndex {
     #[new]
     fn new(entity_ids: Option<PyArrowType<ArrayData>>) -> PyResult<Self> {
         if let Some(data) = entity_ids {
-            Self::from_data(data)
+            let ids = make_array(data.0);
+            if ids.null_count() > 0 {
+                return Err(PyValueError::new_err(
+                    "ID indexes do not support null values",
+                ));
+            }
+            Self::from_ids(ids)
         } else {
             Ok(Self::empty())
         }
