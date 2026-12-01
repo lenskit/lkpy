@@ -18,7 +18,6 @@ from lenskit.metrics.ranking._ips import IPSRBP
 from lenskit.metrics.ranking._propensity import (
     FieldPropensity,
     PopularityPropensity,
-    PowerLawPropensity,
     UniformPropensity,
     estimate_power_law_gamma,
 )
@@ -213,7 +212,7 @@ def test_flat_popularity_leaves_the_score_alone():
 
     expected = IPSRBP(propensity=UniformPropensity()).measure_list(recs, truth)
     for gamma in [0.0, 1.0, 3.0]:
-        prop = PowerLawPropensity(data, gamma=gamma)
+        prop = PopularityPropensity(data, power_law_gamma=gamma)
         assert IPSRBP(propensity=prop).measure_list(recs, truth) == approx(expected)
 
 
@@ -223,7 +222,7 @@ def test_serving_the_tail_gains_as_gamma_rises():
     recs = ItemList([3], ordered=True)
 
     scores = [
-        IPSRBP(propensity=PowerLawPropensity(data, gamma=g)).measure_list(recs, truth)
+        IPSRBP(propensity=PopularityPropensity(data, power_law_gamma=g)).measure_list(recs, truth)
         for g in [-1.0, 0.0, 1.0, 2.0, 4.0]
     ]
     assert np.all(np.diff(scores) > 0)
@@ -235,7 +234,7 @@ def test_serving_the_head_loses_as_gamma_rises():
     recs = ItemList([1], ordered=True)
 
     scores = [
-        IPSRBP(propensity=PowerLawPropensity(data, gamma=g)).measure_list(recs, truth)
+        IPSRBP(propensity=PopularityPropensity(data, power_law_gamma=g)).measure_list(recs, truth)
         for g in [-1.0, 0.0, 1.0, 2.0, 4.0]
     ]
     assert np.all(np.diff(scores) < 0)
@@ -261,9 +260,9 @@ def test_clipping_pulls_back_toward_the_uncorrected_score():
     recs = ItemList([1], ordered=True)
 
     scores = [
-        IPSRBP(propensity=PowerLawPropensity(data, gamma=3.0, max_weight=cap)).measure_list(
-            recs, truth
-        )
+        IPSRBP(
+            propensity=PopularityPropensity(data, power_law_gamma=3.0, max_weight=cap)
+        ).measure_list(recs, truth)
         for cap in [None, 1000.0, 100.0, 10.0]
     ]
     aoa = IPSRBP(propensity=UniformPropensity()).measure_list(recs, truth)
@@ -324,15 +323,15 @@ def test_label():
 
 
 def test_popularity_propensity_formula():
-    prop = PowerLawPropensity(pop_data(), gamma=2.0)
-    assert prop.exponent == approx(1.5)
+    prop = PopularityPropensity(pop_data(), power_law_gamma=2.0)
+    assert prop.gamma == approx(2.0)
 
     ps = prop.propensities(ItemList([101, 102, 103]))
     assert ps == approx([1.0, (2 / 4) ** 1.5, (1 / 4) ** 1.5])
 
 
 def test_popularity_propensity_uniform_at_gamma_minus_one():
-    prop = PowerLawPropensity(pop_data(), gamma=-1.0)
+    prop = PopularityPropensity(pop_data(), power_law_gamma=-1.0)
     assert prop.propensities(ItemList([101, 102, 103])) == approx([1.0, 1.0, 1.0])
 
 
@@ -367,7 +366,7 @@ def test_popularity_propensity_empty_list():
 def test_popularity_propensity_rejects_bad_params():
     data = pop_data()
     with raises(ValueError):
-        PowerLawPropensity(data, gamma=-2.0)
+        PopularityPropensity(data, power_law_gamma=-2.0)
     with raises(ValueError):
         PopularityPropensity(data, max_weight=0.5)
     with raises(ValueError):
@@ -434,7 +433,7 @@ def test_estimate_gamma_feeds_propensity_model():
     )
 
     gamma = estimate_power_law_gamma(recs, data, exclude_quantile=0.0)
-    prop = PowerLawPropensity(data, gamma=gamma)
+    prop = PopularityPropensity(data, power_law_gamma=gamma)
     assert prop.propensities(ItemList([4, 2, 1])) == approx([1.0, 0.5, 0.25])
 
 

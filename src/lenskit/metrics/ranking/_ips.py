@@ -60,6 +60,8 @@ class IPSRBP(ListMetric, RankingMetricBase):
     evaluator, which for RBP is the standard score divided by the number of
     test items.
 
+    .. versionadded:: 2026.6.0
+
     Args:
         n:
             The maximum recommendation list length.
@@ -80,7 +82,7 @@ class IPSRBP(ListMetric, RankingMetricBase):
             Whether to use the self-normalized estimator.
 
     Stability:
-        Caller
+        Experimental
     """
 
     propensity: PropensityModel
