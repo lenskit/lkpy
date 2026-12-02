@@ -25,7 +25,6 @@ use arrow::{
 };
 
 use crate::indirect::hashing::content_int::PrimitiveContentArray;
-use crate::indirect::hashing::content_string::StringContentArray;
 use crate::indirect::hashing::{IndirectHashTable, PositionLookup};
 
 /// Arrow-based ID index.
@@ -72,23 +71,26 @@ impl IDIndex {
             DataType::UInt32 => prim_tbl::<UInt32Type>(&ids)?,
             DataType::Int64 => prim_tbl::<Int64Type>(&ids)?,
             DataType::UInt64 => prim_tbl::<UInt64Type>(&ids)?,
-            DataType::Utf8 => Box::new(IndirectHashTable::from_unique(StringContentArray::new(
+            DataType::Utf8 => Box::new(IndirectHashTable::from_unique(
                 ids.as_string::<i32>().clone(),
-            ))?),
+            )?),
             DataType::LargeUtf8 => Box::new(IndirectHashTable::from_unique(
-                StringContentArray::new(ids.as_string::<i64>().clone()),
+                ids.as_string::<i64>().clone(),
             )?),
             DataType::Utf8View => Box::new(IndirectHashTable::from_unique(
-                StringContentArray::new(ids.as_string_view().clone()),
+                ids.as_string_view().clone(),
             )?),
-            DataType::Binary => Box::new(IndirectHashTable::from_unique(StringContentArray::new(
+            DataType::Binary => Box::new(IndirectHashTable::from_unique(
                 ids.as_binary::<i32>().clone(),
-            ))?),
+            )?),
             DataType::LargeBinary => Box::new(IndirectHashTable::from_unique(
-                StringContentArray::new(ids.as_binary::<i64>().clone()),
+                ids.as_binary::<i64>().clone(),
             )?),
             DataType::BinaryView => Box::new(IndirectHashTable::from_unique(
-                StringContentArray::new(ids.as_binary_view().clone()),
+                ids.as_binary_view().clone(),
+            )?),
+            DataType::FixedSizeBinary(_) => Box::new(IndirectHashTable::from_unique(
+                ids.as_fixed_size_binary().clone(),
             )?),
             _ => {
                 return Err(PyTypeError::new_err(format!(
