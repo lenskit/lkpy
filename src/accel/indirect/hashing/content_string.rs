@@ -7,8 +7,8 @@
 use std::hash::{Hash, Hasher};
 
 use arrow::array::{
-    Array, ArrayData, AsArray, FixedSizeBinaryArray, GenericByteArray, GenericByteViewArray,
-    StringBuilder, make_array,
+    Array, ArrayData, AsArray, BinaryBuilder, FixedSizeBinaryArray, GenericByteArray,
+    GenericByteViewArray, StringBuilder, make_array,
 };
 use arrow::compute::cast;
 use arrow::datatypes::{ByteArrayType, ByteViewType};
@@ -56,6 +56,10 @@ impl<A: BytesAccess + 'static> IndirectHashContent for A {
             let mut ab = StringBuilder::with_capacity(1, val.len() + 1);
             ab.append_value(val);
             Box::new(ab.finish())
+        } else if let Ok(val) = val.extract::<&[u8]>() {
+            let mut ab = BinaryBuilder::with_capacity(1, val.len() + 1);
+            ab.append_value(val);
+            Box::new(ab.finish())
         } else if let Ok(PyArrowType(arr)) = val.extract::<PyArrowType<ArrayData>>() {
             let arr = make_array(arr);
             match arr.data_type() {
@@ -68,9 +72,9 @@ impl<A: BytesAccess + 'static> IndirectHashContent for A {
                 DataType::FixedSizeBinary(_) => Box::new(arr.as_fixed_size_binary().clone()),
                 t => {
                     trace!("converting search array from {}", t);
-                    let arr = cast(&arr, &DataType::Utf8)
+                    let arr = cast(&arr, &DataType::LargeBinary)
                         .map_err(|e| PyTypeError::new_err(format!("error casting arrays: {}", e)))?
-                        .as_string::<i32>()
+                        .as_binary::<i64>()
                         .clone();
                     Box::new(arr)
                 }
