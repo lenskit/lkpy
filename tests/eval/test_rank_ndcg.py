@@ -13,7 +13,7 @@ from pytest import approx, mark, raises, warns
 
 from lenskit.data import ItemList
 from lenskit.metrics import call_metric
-from lenskit.metrics.ranking import NDCG
+from lenskit.metrics.ranking import NDCG, LogRankWeight
 from lenskit.metrics.ranking._dcg import array_dcg, fixed_dcg
 from lenskit.testing import integer_ids
 
@@ -153,3 +153,79 @@ def test_ndcg_all_null_gains_returns_nan():
     val = call_metric(NDCG, recs, truth, gain="rating")
 
     assert np.isnan(val)
+
+
+def paper_reference_sndcg(recs, pos, neg, n, gamma):
+    sdcg = 0.0
+    for i, item in enumerate(recs[:n]):
+        discount = 1.0 / np.log2(i + 2)
+        if item in pos:
+            sdcg += discount
+        elif item in neg:
+            sdcg -= gamma * discount
+    idcg = sum(1.0 / np.log2(i + 2) for i in range(min(len(pos), n)))
+    return sdcg / idcg if idcg > 0 else 0.0
+
+
+def test_ndcg_unclipped_negative_gains():
+    recs = ItemList([1, 2, 3, 4, 5], ordered=True)
+    truth = ItemList([1, 2, 3, 4, 6], signed=[1.0, -1.0, 1.0, -1.0, 1.0])
+
+    val = call_metric(NDCG, recs, truth, gain="signed", clip_negative=False)
+    assert val == approx((1 / np.log2(3) - 0.5) / (2 + 1 / np.log2(3)))
+
+    clipped = call_metric(NDCG, recs, truth, gain="signed")
+    assert clipped == approx((1 + 1 / np.log2(3)) / (2 + 1 / np.log2(3)))
+
+
+def test_ndcg_unclipped_no_positives_is_zero():
+    recs = ItemList([1, 2, 3], ordered=True)
+    truth = ItemList([1, 2], signed=[-1.0, -1.0])
+    assert call_metric(NDCG, recs, truth, gain="signed", clip_negative=False) == approx(0.0)
+
+
+def test_ndcg_unclipped_below_minus_one():
+    recs = ItemList([1, 2, 3, 4], ordered=True)
+    truth = ItemList([1, 2, 3, 9], signed=[-1.0, -1.0, -1.0, 1.0])
+    assert call_metric(NDCG, recs, truth, gain="signed", clip_negative=False) < -1
+
+
+@st.composite
+def signed_lists(draw):
+    items = draw(st.lists(integer_ids(), min_size=1, max_size=100, unique=True))
+    order = draw(st.permutations(items))
+    n_recs = draw(st.integers(0, len(items)))
+    test_items = draw(st.lists(st.sampled_from(items), min_size=1, unique=True))
+    signs = draw(
+        st.lists(st.sampled_from([-1, 0, 1]), min_size=len(test_items), max_size=len(test_items))
+    )
+    recs = ItemList(order[:n_recs], ordered=True)
+    return recs, test_items, signs
+
+
+@given(signed_lists(), st.integers(1, 100), st.floats(0, 10, allow_nan=False))
+def test_ndcg_unclipped_matches_signed_ndcg_reference(lists, n, gamma):
+    recs, test_items, signs = lists
+    gains = [1.0 if s > 0 else (-gamma if s < 0 else 0.0) for s in signs]
+    truth = ItemList(test_items, signed=gains)
+    pos = {i for i, s in zip(test_items, signs) if s > 0}
+    neg = {i for i, s in zip(test_items, signs) if s < 0}
+
+    val = call_metric(
+        NDCG, recs, truth, n=n, gain="signed", clip_negative=False, weight=LogRankWeight(offset=1)
+    )
+    assert val == approx(paper_reference_sndcg(recs.ids().tolist(), pos, neg, n, gamma))
+
+
+@given(signed_lists(), st.one_of(st.none(), st.integers(1, 100)))
+def test_ndcg_unclipped_without_negatives_is_binary_ndcg(lists, n):
+    recs, test_items, signs = lists
+    gains = [1.0 if s > 0 else 0.0 for s in signs]
+    truth = ItemList(test_items, signed=gains)
+    positives = ItemList([i for i, s in zip(test_items, signs) if s > 0])
+
+    val = call_metric(NDCG, recs, truth, n=n, gain="signed", clip_negative=False)
+    if len(positives):
+        assert val == approx(call_metric(NDCG, recs, positives, n=n))
+    else:
+        assert val == approx(0.0)
