@@ -30,10 +30,19 @@ def test_integer_index(arr):
     assert np.all(idx.get_indexes(pa.array(arr)) == np.arange(len(arr)))
 
 
-@given(st.sets(st.emails()))
-def test_string_index(strs):
+@given(
+    st.sets(st.emails()),
+    st.sampled_from(
+        [
+            pa.string(),
+            pa.large_string(),
+            pa.string_view(),
+        ]
+    ),
+)
+def test_string_index(strs, atype):
     strs = list(strs)
-    arr = pa.array(strs)
+    arr = pa.array(strs, type=atype)
 
     idx = _data_accel.IDIndex(arr)
     assert len(idx) == len(arr)
