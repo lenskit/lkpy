@@ -13,12 +13,20 @@ from __future__ import annotations
 
 import gc
 import warnings
-from typing import override
+from typing import Literal, override
 
 import numpy as np
 import pyarrow as pa
 import scipy.sparse.linalg as spla
-from pydantic import AliasChoices, BaseModel, Field, PositiveFloat, PositiveInt, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    Field,
+    PositiveFloat,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
 from scipy.sparse import coo_array, sparray
 
 from lenskit import _accel
@@ -70,11 +78,29 @@ class ItemKNNConfig(BaseModel, extra="forbid"):
     The block size for computing item similarity blocks in parallel.  Only
     affects performance, not behavior.
     """
+    centering: Literal["item", "global"] = "item"
+    """
+    How to center ratings before computing similarities (explicit feedback
+    only).  ``"item"`` subtracts each item's mean rating; ``"global"`` subtracts
+    the global mean of all training ratings, following the global mean-centering
+    idea of :cite:t:`wiyono:gmcc`.  In both cases, scores are computed from
+    item-mean-centered ratings; this option only changes the similarities.
+
+    Global centering keeps LensKit's cosine similarity over full item vectors,
+    so it is not the full GMCC measure, which normalizes over co-rating users
+    only.
+    """
 
     @field_validator("min_sim", mode="after")
     @staticmethod
     def clamp_min_sim(sim) -> float:
         return max(sim, float(np.finfo(np.float64).smallest_normal))
+
+    @model_validator(mode="after")
+    def check_centering(self) -> ItemKNNConfig:
+        if self.centering != "item" and not self.explicit:
+            raise ValueError("centering options are only supported with explicit feedback")
+        return self
 
     @property
     def explicit(self) -> bool:
@@ -207,7 +233,10 @@ class ItemKNNScorer(Component[ItemList], Trainable):
             means = np.zeros(sums.shape, dtype=np.float32)
             # manual divide to avoid division by zero
             np.divide(sums, counts, out=means, where=counts > 0)
-            rmat.data = rmat.data - np.repeat(means, counts)
+            if self.config.centering == "global":
+                rmat.data = rmat.data - np.mean(rmat.data, dtype=np.float64).astype(np.float32)
+            else:
+                rmat.data = rmat.data - np.repeat(means, counts)
             if np.allclose(rmat.data, 0.0):
                 log.warning("normalized ratings are zero, centering is not recommended")
                 warnings.warn(

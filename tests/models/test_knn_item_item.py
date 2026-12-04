@@ -15,7 +15,10 @@ from numpy.typing import NDArray
 from scipy import linalg as la
 from structlog.testing import capture_logs
 
+import hypothesis.extra.numpy as nph
+import hypothesis.strategies as st
 import pytest
+from hypothesis import given, settings
 from pytest import approx, fixture, mark
 
 from lenskit.basic.history import UserTrainingHistoryLookup
@@ -482,3 +485,81 @@ def test_ii_warns_about_missing_history_component_only_for_a_bare_id():
     assert [e["event"] for e in entries if e.get("log_level") == "warning"] == [
         "no query items, did you omit a history component?"
     ]
+
+
+def test_ii_config_centering_default():
+    assert ItemKNNConfig().centering == "item"
+
+
+def test_ii_config_centering_rejects_implicit():
+    with pytest.raises(ValueError, match="explicit"):
+        ItemKNNConfig(feedback="implicit", centering="global")
+
+
+def test_ii_train_global_center():
+    algo = ItemKNNScorer(k=30, centering="global")
+    algo.train(simple_ds)
+
+    # item means are still computed for scoring
+    test_means = simple_ratings.groupby("item_id")["rating"].mean()
+    test_means = test_means.reindex(algo.items.ids())
+    assert algo.item_means is not None
+    assert np.all(algo.item_means == test_means.values.astype("f4"))
+
+    mu = simple_ratings["rating"].mean()
+    six, seven = algo.items.numbers([6, 7])
+    six_v = simple_ratings[simple_ratings["item_id"] == 6].set_index("user_id").rating - mu
+    seven_v = simple_ratings[simple_ratings["item_id"] == 7].set_index("user_id").rating - mu
+    denom = la.norm(six_v.values) * la.norm(seven_v.values)
+    six_v, seven_v = six_v.align(seven_v, join="inner")
+    expected = six_v.dot(seven_v) / denom
+
+    matrix = algo.sim_matrix.to_scipy()
+    assert expected > 0
+    assert matrix[six, seven] == approx(expected, rel=1.0e-5)  # type: ignore
+    assert np.all(matrix.data > 0)
+    assert np.all(matrix.data < 1 + 1.0e-6)
+
+
+def test_ii_global_center_predict_uses_item_means():
+    history = UserTrainingHistoryLookup()
+    history.train(simple_ds)
+    algo = ItemKNNScorer(k=30, centering="global")
+    algo.train(simple_ds)
+    assert algo.item_means is not None
+
+    q = history(3)
+    res = algo(q, ItemList([6]))
+
+    matrix = algo.sim_matrix.to_scipy().toarray()
+    target = algo.items.number(6)
+    rated = q.query_items
+    assert rated is not None
+    nums = algo.items.numbers(rated.ids())
+    sims = matrix[target, nums]
+    offsets = rated.field("rating") - algo.item_means[nums]
+    used = sims > 0
+    expected = algo.item_means[target] + np.dot(sims[used], offsets[used]) / np.sum(sims[used])
+
+    assert res.scores()[0] == approx(expected, rel=1.0e-5)
+
+
+@given(
+    nph.arrays(np.float64, 14, elements=st.floats(1.0, 5.0)),
+    st.floats(-10.0, 10.0),
+)
+@settings(deadline=None, max_examples=20)
+@mark.filterwarnings("ignore::lenskit.diagnostics.DataWarning")
+def test_ii_global_center_shift_invariant(ratings, shift):
+    "Global-centered similarities do not depend on the rating scale's offset."
+    base = simple_ratings.assign(rating=ratings)
+    shifted = base.assign(rating=ratings + shift)
+
+    a = ItemKNNScorer(k=30, centering="global")
+    a.train(from_interactions_df(base))
+    b = ItemKNNScorer(k=30, centering="global")
+    b.train(from_interactions_df(shifted))
+
+    a_mat = a.sim_matrix.to_scipy().toarray()
+    b_mat = b.sim_matrix.to_scipy().toarray()
+    assert b_mat == approx(a_mat, abs=1.0e-4)
