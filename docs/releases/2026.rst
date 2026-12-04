@@ -13,6 +13,9 @@ rough corners polished off the interfaces, and hopefully fewer bugs.
 - Added :class:`lenskit.metrics.IPSRBP`, an IPS-weighted rank-biased precision
   for missing-not-at-random implicit feedback, along with the propensity models
   it uses (:issue:`1155`).
+- Fixed ``lenskit tune`` always optimizing RBP unless ``--metric`` was given,
+  ignoring the metric set in the search spec or tuning defaults; added
+  ``LogRBP`` to the ``--metric`` choices (:issue:`1255`).
 
 .. _2026.5.0:
 

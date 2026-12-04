@@ -59,9 +59,8 @@ _log = get_logger(__name__)
 @click.option(
     "-m",
     "--metric",
-    type=click.Choice(["RMSE", "RBP", "RecipRank", "NDCG"]),
-    default="RBP",
-    help="the metric to optimize",
+    type=click.Choice(["RMSE", "RBP", "LogRBP", "RecipRank", "NDCG"]),
+    help="the metric to optimize (default: from the search spec or tuning defaults, else RBP)",
 )
 @click.option(
     "--save-pipeline", type=Path, metavar="FILE", help="Save best pipeline configuration to FILE"
@@ -82,7 +81,7 @@ def tune(
     use_ray: bool,
     max_points: int | None,
     job_limit: int | None,
-    metric: str,
+    metric: str | None,
     training_data: Path,
     tuning_data: Path,
     save_pipeline: Path | None,
@@ -132,6 +131,11 @@ def tune(
 
         controller = PipelineTuner(spec, out)
 
+    # after the tuner merges global defaults, so they take precedence over RBP
+    if controller.spec.search.metric is None:
+        _log.info("no metric configured, optimizing RBP")
+        controller.spec.search.metric = "RBP"
+
     if job_limit is not None:
         controller.settings.jobs = job_limit
     controller.set_data(training_data, tuning_data)
@@ -151,7 +155,8 @@ def tune(
         save_pipeline.write_text(pipe_json + "\n")
 
     console.print("[bold yellow]Hyperparameter search completed![/bold yellow]")
-    console.print(f"Best {metric} is [bold red]{best[metric]:.3f}[/bold red]")
+    objective = controller.metric
+    console.print(f"Best {objective} is [bold red]{best[objective]:.3f}[/bold red]")
     assert results.task.duration is not None
     line = f"[bold magenta]{results.num_trials()}[/bold magenta] trials took [bold cyan]{precisedelta(results.task.duration)}[/bold cyan]"
     if results.task.system_power:
