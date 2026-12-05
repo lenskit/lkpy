@@ -13,6 +13,9 @@ rough corners polished off the interfaces, and hopefully fewer bugs.
 - Added :class:`lenskit.metrics.IPSRBP`, an IPS-weighted rank-biased precision
   for missing-not-at-random implicit feedback, along with the propensity models
   it uses (:issue:`1155`).
+- Added a ``center`` option to :class:`~lenskit.knn.ItemKNNConfig` to center
+  ratings on the global mean instead of item means when computing item
+  similarities, following :cite:t:`wiyono:gmcc`.
 
 .. _2026.5.0:
 
