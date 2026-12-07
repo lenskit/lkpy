@@ -24,7 +24,7 @@ Sixth feature release in 2026.  A full list of fixed issues and merged PRs is on
 
 - 🐞 Fixed bug in ``lenskit tune`` that always optimized RBP unless ``--metric`` was given,
   ignoring the metric set in the search spec or tuning defaults; also added ``LogRBP`` to the
-  ``--metric`` choices (:issue:`1255`).
+  ``--metric`` choices (:issue:`1255`, :pr:`1278`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
