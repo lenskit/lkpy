@@ -11,10 +11,12 @@ Observation propensity models for IPS-weighted evaluation.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Literal, override
+from typing import Annotated, Literal, override
 
 import numpy as np
 import pandas as pd
+from annotated_types import Ge, Gt, Lt
+from pydantic import ConfigDict, validate_call
 
 from lenskit.data import Dataset, ItemList, ItemListCollection
 from lenskit.data.types import NPVector
@@ -71,23 +73,54 @@ class UniformPropensity(PropensityModel):
         return np.ones(len(items), dtype=np.float64)
 
 
-class _CountPropensity(PropensityModel):
+class PopularityPropensity(PropensityModel):
     r"""
-    Shared machinery for propensities that are a power of observed popularity.
+    Estimate observation propensities observed interaction frequency in a dataset.
+
+    This estimates propensities that are proportional to observed popularity or
+    interaction frequency with an optional power-law correction
+    :cite:p:`yangUnbiasedOfflineRecommender2018`.  An item is observed
+    if a recommender presents it and the user then interacts with it.  Modelling
+    presentation as a power law in observed popularity and eliminating the unobservable
+    true popularity gives
 
     .. math::
-        \hat{P}_i = \left(\frac{n^*_i}{n^*_{\max}}\right)^{e}
+        \hat{P}_i \propto (n^*_i)^{\frac{\gamma + 1}{2}}
 
-    The constant of proportionality puts the most popular item at
+    for observed interaction count :math:`n^*_i`.  An item with many
+    interactions was easy to encounter, so an interaction with a rare item is
+    stronger evidence of preference and :math:`w_i = 1 / P_i` makes it count for
+    more.  The constant of proportionality puts the most popular item at
     :math:`\hat{P}_i = 1`, so every weight is at least 1.  Items with no
     interactions, and items absent from ``data`` entirely, are counted as one
     interaction and therefore take the largest weight.
 
+    When :math:`\gamma=1` (the default), the propensities are proportional to
+    observed popularity without any correction.
+
+    ``gamma`` is the exponent as defined in the paper; the :math:`(\gamma+1)/2`
+    correction is applied here.  Optimal correction values depend on the dataset,
+    including on the algorithm that produced the logged data. Values reported by
+    :cite:t:`yangUnbiasedOfflineRecommender2018` run from about 1.5 to 3, and
+    :func:`estimate_power_law_gamma` will fit a suitable :math:`\gamma` value.
+
+    .. note::
+
+        Construct the propensity model from the **training** data, not test.
+        The unbiasedness argument holds the propensities fixed with respect
+        to the observations being weighted, which fails when they are drawn
+        from the same test observations.
+
+    .. warning::
+
+        The default configuration of this model under-corrects relative to the
+        select-then-interact model of :cite:t:`yangUnbiasedOfflineRecommender2018`.
+        Its exponent of 1 corresponds to :math:`\gamma = 1`, below their fitted range
+        of 1.55 to 3.07.  Use a calibrated :math:`\gamma` to reproduce their estimator.
+
     Args:
         data:
             The dataset, normally the training split, supplying item popularity.
-        exponent:
-            The exponent to apply to observed popularity.
         count:
             Whether to count distinct users or total interactions.
         max_weight:
@@ -95,35 +128,38 @@ class _CountPropensity(PropensityModel):
         clip_quantile:
             Cap weights at this quantile of the weight distribution over the
             items of ``data``.  Applied together with ``max_weight``.
+
+    Stability:
+        Experimental
     """
 
-    exponent: float
-    "The exponent applied to observed popularity."
+    gamma: float
+    "The gamma term for power-law correction."
     item_propensities: pd.Series
     "Propensity of each item in the source dataset."
     missing_propensity: float
     "Propensity of items absent from the source dataset."
 
+    @validate_call(config=ConfigDict(arbitrary_types_allowed=True))
     def __init__(
         self,
         data: Dataset,
-        exponent: float,
         *,
+        power_law_gamma: Annotated[float, Ge(-1)] = 1.0,
         count: Literal["users", "interactions"] = "users",
-        max_weight: float | None = None,
-        clip_quantile: float | None = None,
+        max_weight: Annotated[float, Ge(1)] | None = None,
+        clip_quantile: Annotated[float, Gt(0), Lt(1)] | None = None,
     ):
-        if max_weight is not None and max_weight < 1:
-            raise ValueError("max_weight must be at least 1")
-        if clip_quantile is not None and not 0 < clip_quantile < 1:
-            raise ValueError("clip_quantile must be in (0, 1)")
-
-        self.exponent = exponent
-
+        self.gamma = power_law_gamma
         counts = _item_counts(data, count).clip(lower=1)
         top = counts.max()
-        weights = (top / counts) ** self.exponent
-        unseen = top**self.exponent
+        weights = top / counts
+        unseen = top
+
+        if self.gamma != 1.0:  # ruff: ignore[float-equality-comparison]
+            exp = (1 + self.gamma) / 2
+            weights = (top / counts) ** exp
+            unseen = top**exp
 
         cap = np.inf
         if clip_quantile is not None:
@@ -141,118 +177,6 @@ class _CountPropensity(PropensityModel):
 
         ps = self.item_propensities.reindex(items.ids(), fill_value=self.missing_propensity)
         return ps.fillna(self.missing_propensity).to_numpy(dtype=np.float64)
-
-
-class PopularityPropensity(_CountPropensity):
-    r"""
-    Estimate observation propensities as proportional to observed popularity:
-
-    .. math::
-        \hat{P}_i \propto n^*_i
-
-    for observed interaction count :math:`n^*_i`.  An item with many
-    interactions was easy to encounter, so an interaction with a rare item is
-    stronger evidence of preference and :math:`w_i = 1 / P_i` makes it count for
-    more.
-
-    .. warning::
-
-        This model under-corrects relative to the select-then-interact model of
-        :cite:t:`yangUnbiasedOfflineRecommender2018`.  Its exponent of 1
-        corresponds to :math:`\gamma = 1`, below their fitted range of 1.55 to
-        3.07.  Use :class:`PowerLawPropensity` with a calibrated
-        :math:`\gamma` to reproduce their estimator.
-
-    Estimate propensities from training data.  The unbiasedness argument holds
-    the propensities fixed with respect to the observations being weighted,
-    which fails when they are drawn from the same test observations.
-
-    Args:
-        data:
-            The dataset, normally the training split, supplying item popularity.
-        count:
-            Whether to count distinct users or total interactions.
-        max_weight:
-            Cap on inverse propensity weights, for variance control.
-        clip_quantile:
-            Cap weights at this quantile of the weight distribution over the
-            items of ``data``.  Applied together with ``max_weight``.
-
-    Stability:
-        Caller
-    """
-
-    def __init__(
-        self,
-        data: Dataset,
-        *,
-        count: Literal["users", "interactions"] = "users",
-        max_weight: float | None = None,
-        clip_quantile: float | None = None,
-    ):
-        super().__init__(data, 1.0, count=count, max_weight=max_weight, clip_quantile=clip_quantile)
-
-
-class PowerLawPropensity(_CountPropensity):
-    r"""
-    Estimate observation propensities from the select-then-interact model of
-    :cite:t:`yangUnbiasedOfflineRecommender2018`.
-
-    An item is observed if a recommender presents it and the user then interacts
-    with it.  Modelling presentation as a power law in observed popularity and
-    eliminating the unobservable true popularity gives
-
-    .. math::
-        \hat{P}_i \propto (n^*_i)^{\frac{\gamma + 1}{2}}
-
-    ``gamma`` is the exponent as defined in the paper; the :math:`(\gamma+1)/2`
-    correction is applied here.  It has no default because it depends on both
-    the dataset and the algorithm that produced the log: reported values run
-    from about 1.5 to 3, and :func:`estimate_power_law_gamma` will fit it.
-    :math:`\gamma = 1` reproduces :class:`PopularityPropensity` and
-    :math:`\gamma = -1` gives uniform propensities; prefer the dedicated classes
-    for both.
-
-    Args:
-        data:
-            The dataset, normally the training split, supplying item popularity.
-        gamma:
-            The power-law exponent :math:`\gamma`.
-        count:
-            Whether to count distinct users or total interactions.
-        max_weight:
-            Cap on inverse propensity weights, for variance control.
-        clip_quantile:
-            Cap weights at this quantile of the weight distribution over the
-            items of ``data``.  Applied together with ``max_weight``.
-
-    Stability:
-        Caller
-    """
-
-    gamma: float
-    "The power-law exponent."
-
-    def __init__(
-        self,
-        data: Dataset,
-        *,
-        gamma: float,
-        count: Literal["users", "interactions"] = "users",
-        max_weight: float | None = None,
-        clip_quantile: float | None = None,
-    ):
-        if gamma < -1:
-            raise ValueError("gamma must be at least -1")
-
-        self.gamma = gamma
-        super().__init__(
-            data,
-            (gamma + 1) / 2,
-            count=count,
-            max_weight=max_weight,
-            clip_quantile=clip_quantile,
-        )
 
 
 class FieldPropensity(PropensityModel):
@@ -363,7 +287,7 @@ def _item_counts(data: Dataset, count: Literal["users", "interactions"]) -> pd.S
             counts = stats["user_count"]
         case "interactions":
             counts = stats["count"]
-        case _:  # pragma: nocover
+        case _:  # pragma: no cover
             raise ValueError(f"invalid count {count}")
 
     if not len(counts):

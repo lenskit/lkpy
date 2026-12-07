@@ -10,9 +10,19 @@ There are no new major paradigm shifts, though — pipelines, datasets, and
 components work as they do in the 2025 series, but with more features, some
 rough corners polished off the interfaces, and hopefully fewer bugs.
 
+.. _2026.6.0:
+
+2026.6.0 (in progress)
+~~~~~~~~~~~~~~~~~~~~~~
+
+Sixth feature release in 2026, with more feature updates and bug fixes.  A full list of
+fixed issues and merged PRs is on `milestone 2026.6`_.
+
 - Added :class:`lenskit.metrics.IPSRBP`, an IPS-weighted rank-biased precision
   for missing-not-at-random implicit feedback, along with the propensity models
-  it uses (:issue:`1155`).
+  it uses (:issue:`1155`, :pr:`1182`).
+
+.. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
 .. _2026.6.0:
 
@@ -33,7 +43,7 @@ Sixth feature release in 2026.  A full list of fixed issues and merged PRs is on
 2026.5.0
 ~~~~~~~~
 
-Ffith feature release in 2026, with more feature updates and bug fixes.  A full list of
+Fifth feature release in 2026, with more feature updates and bug fixes.  A full list of
 fixed issues and merged PRs is on `milestone 2026.5`_.
 
 - Added Python 3.15 to the test matrix (:issue:`1231`, :pr:`1235`).
