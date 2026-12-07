@@ -7,10 +7,11 @@
 use std::hash::{Hash, Hasher};
 
 use arrow::array::{
-    Array, ArrayData, AsArray, GenericStringArray, OffsetSizeTrait, StringBuilder, StringViewArray,
-    make_array,
+    Array, ArrayData, AsArray, BinaryBuilder, FixedSizeBinaryArray, GenericByteArray,
+    GenericByteViewArray, StringBuilder, make_array,
 };
 use arrow::compute::cast;
+use arrow::datatypes::{ByteArrayType, ByteViewType};
 use arrow::pyarrow::PyArrowType;
 use arrow_schema::DataType;
 use log::*;
@@ -21,62 +22,59 @@ use rustc_hash::FxHasher;
 use super::{IndirectHashContent, IndirectSearcher};
 
 /// Helper trait for accessing string arrays.
-pub trait StringAccess {
+pub trait BytesAccess {
     fn len(&self) -> usize;
-    fn value(&self, idx: usize) -> &str;
+    fn value(&self, idx: usize) -> &[u8];
 }
 
-/// ID array implementation for string IDs.
-pub struct StringContentArray<A: StringAccess> {
-    array: A,
-}
-
-pub struct StringSearch<'a, A: StringAccess> {
+pub struct BytesSearch<'a, A: BytesAccess> {
     this: &'a A,
-    other: Box<dyn StringAccess>,
+    other: Box<dyn BytesAccess>,
 }
 
-impl<A: StringAccess> StringContentArray<A> {
-    pub fn new(array: A) -> Self {
-        StringContentArray { array }
-    }
-}
-
-impl<A: StringAccess + 'static> IndirectHashContent for StringContentArray<A> {
-    type Searcher<'a> = StringSearch<'a, A>;
+impl<A: BytesAccess + 'static> IndirectHashContent for A {
+    type Searcher<'a> = BytesSearch<'a, A>;
 
     fn hash_entry(&self, idx: u32) -> u64 {
-        hash_array_idx(&self.array, idx as usize)
+        hash_array_idx(self, idx as usize)
     }
 
     fn compare_entries(&self, i1: u32, i2: u32) -> bool {
-        compare_array_idx(&self.array, i1 as usize, &self.array, i2 as usize)
+        compare_array_idx(self, i1 as usize, self, i2 as usize)
     }
 
     fn len(&self) -> usize {
-        self.array.len()
+        self.len()
     }
 
     fn create_searcher<'py, 'a>(
         &'a self,
         _py: pyo3::Python<'py>,
         val: pyo3::Bound<'py, pyo3::PyAny>,
-    ) -> pyo3::PyResult<StringSearch<'a, A>> {
-        let arr: Box<dyn StringAccess> = if let Ok(val) = val.extract::<&str>() {
+    ) -> pyo3::PyResult<BytesSearch<'a, A>> {
+        let arr: Box<dyn BytesAccess> = if let Ok(val) = val.extract::<&str>() {
             let mut ab = StringBuilder::with_capacity(1, val.len() + 1);
+            ab.append_value(val);
+            Box::new(ab.finish())
+        } else if let Ok(val) = val.extract::<&[u8]>() {
+            let mut ab = BinaryBuilder::with_capacity(1, val.len() + 1);
             ab.append_value(val);
             Box::new(ab.finish())
         } else if let Ok(PyArrowType(arr)) = val.extract::<PyArrowType<ArrayData>>() {
             let arr = make_array(arr);
             match arr.data_type() {
                 DataType::Utf8 => Box::new(arr.as_string::<i32>().clone()),
-                DataType::Utf8View => Box::new(arr.as_string_view().clone()),
                 DataType::LargeUtf8 => Box::new(arr.as_string::<i64>().clone()),
+                DataType::Utf8View => Box::new(arr.as_string_view().clone()),
+                DataType::Binary => Box::new(arr.as_binary::<i32>().clone()),
+                DataType::LargeBinary => Box::new(arr.as_binary::<i64>().clone()),
+                DataType::BinaryView => Box::new(arr.as_binary_view().clone()),
+                DataType::FixedSizeBinary(_) => Box::new(arr.as_fixed_size_binary().clone()),
                 t => {
                     trace!("converting search array from {}", t);
-                    let arr = cast(&arr, &DataType::Utf8)
+                    let arr = cast(&arr, &DataType::LargeBinary)
                         .map_err(|e| PyTypeError::new_err(format!("error casting arrays: {}", e)))?
-                        .as_string::<i32>()
+                        .as_binary::<i64>()
                         .clone();
                     Box::new(arr)
                 }
@@ -88,14 +86,14 @@ impl<A: StringAccess + 'static> IndirectHashContent for StringContentArray<A> {
             )));
         };
 
-        Ok(StringSearch {
-            this: &self.array,
+        Ok(BytesSearch {
+            this: self,
             other: arr,
         })
     }
 }
 
-impl<'a, A: StringAccess> IndirectSearcher<'a> for StringSearch<'a, A> {
+impl<'a, A: BytesAccess> IndirectSearcher<'a> for BytesSearch<'a, A> {
     fn len(&self) -> usize {
         self.other.len()
     }
@@ -114,17 +112,17 @@ impl<'a, A: StringAccess> IndirectSearcher<'a> for StringSearch<'a, A> {
     }
 }
 
-fn hash_array_idx(arr: &dyn StringAccess, idx: usize) -> u64 {
+fn hash_array_idx(arr: &dyn BytesAccess, idx: usize) -> u64 {
     let mut h = FxHasher::default();
     let v = arr.value(idx);
     v.hash(&mut h);
     h.finish()
 }
 
-fn compare_array_idx<A: StringAccess>(
+fn compare_array_idx<A: BytesAccess>(
     arr1: &A,
     idx1: usize,
-    arr2: &dyn StringAccess,
+    arr2: &dyn BytesAccess,
     idx2: usize,
 ) -> bool {
     let v1 = arr1.value(idx1);
@@ -132,25 +130,40 @@ fn compare_array_idx<A: StringAccess>(
     v1 == v2
 }
 
-impl<O> StringAccess for GenericStringArray<O>
+impl<T> BytesAccess for GenericByteArray<T>
 where
-    O: OffsetSizeTrait,
+    T: ByteArrayType,
+    T::Native: AsRef<[u8]>,
 {
     fn len(&self) -> usize {
         Array::len(self)
     }
 
-    fn value(&self, idx: usize) -> &str {
-        GenericStringArray::value(self, idx)
+    fn value(&self, idx: usize) -> &[u8] {
+        GenericByteArray::value(self, idx).as_ref()
     }
 }
 
-impl StringAccess for StringViewArray {
+impl<T> BytesAccess for GenericByteViewArray<T>
+where
+    T: ByteViewType,
+    T::Native: AsRef<[u8]>,
+{
     fn len(&self) -> usize {
         Array::len(self)
     }
 
-    fn value(&self, idx: usize) -> &str {
-        StringViewArray::value(self, idx)
+    fn value(&self, idx: usize) -> &[u8] {
+        GenericByteViewArray::value(self, idx).as_ref()
+    }
+}
+
+impl BytesAccess for FixedSizeBinaryArray {
+    fn len(&self) -> usize {
+        Array::len(self)
+    }
+
+    fn value(&self, idx: usize) -> &[u8] {
+        FixedSizeBinaryArray::value(self, idx).as_ref()
     }
 }

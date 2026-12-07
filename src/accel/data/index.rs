@@ -9,7 +9,9 @@
 use std::sync::Arc;
 use std::{convert::Infallible, hash::Hash};
 
+use arrow::array::ArrayRef;
 use arrow_schema::DataType;
+use pyo3::exceptions::PyValueError;
 use pyo3::types::PyInt;
 use pyo3::{
     exceptions::{PyOverflowError, PyTypeError},
@@ -23,10 +25,11 @@ use arrow::{
 };
 
 use crate::indirect::hashing::content_int::PrimitiveContentArray;
-use crate::indirect::hashing::content_string::StringContentArray;
 use crate::indirect::hashing::{IndirectHashTable, PositionLookup};
 
 /// Arrow-based ID index.
+///
+/// This is similar to a Pandas `Index`, but it uses an Arrow array.
 #[pyclass(module = "lenskit._accel.data")]
 pub struct IDIndex {
     /// The array of IDs.
@@ -59,8 +62,7 @@ impl IDIndex {
     }
 
     /// Create an ID index from an array of data.
-    fn from_data(data: PyArrowType<ArrayData>) -> PyResult<Self> {
-        let ids = make_array(data.0);
+    fn from_ids(ids: ArrayRef) -> PyResult<Self> {
         let index: Box<dyn PositionLookup + Sync + Send> = match ids.data_type() {
             DataType::Null if ids.is_empty() => return Ok(Self::empty()),
             DataType::Int16 => prim_tbl::<Int16Type>(&ids)?,
@@ -69,16 +71,27 @@ impl IDIndex {
             DataType::UInt32 => prim_tbl::<UInt32Type>(&ids)?,
             DataType::Int64 => prim_tbl::<Int64Type>(&ids)?,
             DataType::UInt64 => prim_tbl::<UInt64Type>(&ids)?,
-            DataType::Utf8 => Box::new(IndirectHashTable::from_unique(StringContentArray::new(
+            DataType::Utf8 => Box::new(IndirectHashTable::from_unique(
                 ids.as_string::<i32>().clone(),
-            ))?),
+            )?),
             DataType::LargeUtf8 => Box::new(IndirectHashTable::from_unique(
-                StringContentArray::new(ids.as_string::<i64>().clone()),
+                ids.as_string::<i64>().clone(),
             )?),
             DataType::Utf8View => Box::new(IndirectHashTable::from_unique(
-                StringContentArray::new(ids.as_string_view().clone()),
+                ids.as_string_view().clone(),
             )?),
-            // TODO: add support for binaries
+            DataType::Binary => Box::new(IndirectHashTable::from_unique(
+                ids.as_binary::<i32>().clone(),
+            )?),
+            DataType::LargeBinary => Box::new(IndirectHashTable::from_unique(
+                ids.as_binary::<i64>().clone(),
+            )?),
+            DataType::BinaryView => Box::new(IndirectHashTable::from_unique(
+                ids.as_binary_view().clone(),
+            )?),
+            DataType::FixedSizeBinary(_) => Box::new(IndirectHashTable::from_unique(
+                ids.as_fixed_size_binary().clone(),
+            )?),
             _ => {
                 return Err(PyTypeError::new_err(format!(
                     "unsupported ID type {}",
@@ -99,7 +112,13 @@ impl IDIndex {
     #[new]
     fn new(entity_ids: Option<PyArrowType<ArrayData>>) -> PyResult<Self> {
         if let Some(data) = entity_ids {
-            Self::from_data(data)
+            let ids = make_array(data.0);
+            if ids.null_count() > 0 {
+                return Err(PyValueError::new_err(
+                    "ID indexes do not support null values",
+                ));
+            }
+            Self::from_ids(ids)
         } else {
             Ok(Self::empty())
         }
