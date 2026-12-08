@@ -29,18 +29,7 @@ from ._arrow import get_indexer
 from ._checks import check_1d
 from ._mtarray import MTArray, MTGenericArray
 from ._vocab import Vocabulary
-from .types import IDArray, IDSequence, NPVector
-
-type ILIndexer = (
-    np.ndarray[tuple[int], np.dtype[np.bool_]]
-    | NPVector[np.integer]
-    | Sequence[int]
-    | torch.Tensor
-    | pa.BooleanArray
-    | pa.Int32Array
-    | int
-    | slice
-)
+from .types import ArrayIndexer, IDArray, IDSequence, NPVector
 
 
 class ItemList:
@@ -1158,7 +1147,7 @@ class ItemList:
 
         return self._take(mask, save_ranks=save_ranks)
 
-    def take(self, sel: ILIndexer, *, save_ranks: bool = False) -> ItemList:
+    def take(self, sel: ArrayIndexer, *, save_ranks: bool = False) -> ItemList:
         """
         Select items, optionally preserving their ranks before selection.
 
@@ -1182,7 +1171,7 @@ class ItemList:
         return self._take(sel, save_ranks=save_ranks)
 
     def _take(
-        self, sel: ILIndexer, *, ordered: bool | None = None, save_ranks: bool = False
+        self, sel: ArrayIndexer, *, ordered: bool | None = None, save_ranks: bool = False
     ) -> ItemList:
         """
         Implementation helper for indexing.
@@ -1213,7 +1202,7 @@ class ItemList:
     def __bool__(self):
         return self._len > 0
 
-    def __getitem__(self, sel: ILIndexer) -> ItemList:
+    def __getitem__(self, sel: ArrayIndexer) -> ItemList:
         """
         Subset the item list.
 
