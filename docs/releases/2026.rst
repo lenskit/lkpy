@@ -24,6 +24,9 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
 - Added a ``centering`` option to :class:`~lenskit.knn.ItemKNNConfig` to center
   ratings on the global mean instead of item means when computing item
   similarities, following :cite:t:`wiyono:gmcc` (:pr:`1276`).
+- 🐞 Fixed bug in ``lenskit tune`` that always optimized RBP unless ``--metric`` was given,
+  ignoring the metric set in the search spec or tuning defaults; also added ``LogRBP`` to the
+  ``--metric`` choices (:issue:`1255`, :pr:`1278`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
