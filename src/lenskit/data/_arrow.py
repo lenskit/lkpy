@@ -17,9 +17,34 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import torch
 
+from lenskit._accel import data as _data_accel
+
 from ._mtarray import MTArray
+from .types import IDSequence
 
 type Selector[A] = Callable[[MTArray | A | None], A | None]
+
+
+def id_array(ids: IDSequence) -> pa.Array:
+    """
+    Create an Arrow array of a sequence of IDs, intelligently selecting
+    an appropriate type.
+
+    Args:
+        ids:
+            The sequence of IDs to convert into an array.
+    Returns:
+        An Arrow array containing the IDs.
+    """
+    if isinstance(ids, np.ndarray):
+        ids = pa.array(ids)
+
+    if isinstance(ids, pa.Array):
+        if pa.types.is_floating(ids.type):
+            raise TypeError(f"floating type {ids.type} not allowed for ID array")
+        return ids
+
+    return _data_accel.id_array(ids)
 
 
 def get_indexer(sel) -> Selector[Any]:
