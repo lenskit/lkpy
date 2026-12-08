@@ -21,6 +21,9 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
 - Added :class:`lenskit.metrics.IPSRBP`, an IPS-weighted rank-biased precision
   for missing-not-at-random implicit feedback, along with the propensity models
   it uses (:issue:`1155`, :pr:`1182`).
+- Added a ``centering`` option to :class:`~lenskit.knn.ItemKNNConfig` to center
+  ratings on the global mean instead of item means when computing item
+  similarities, following :cite:t:`wiyono:gmcc` (:pr:`1276`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
