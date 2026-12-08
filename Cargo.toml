@@ -46,7 +46,7 @@ ntest = "^0.10"
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage,coverage_nightly)"] }
 
 [profile.dev]
-opt-level = 2
+opt-level = 1
 debug-assertions = true
 lto = "thin"
 
