@@ -189,3 +189,27 @@ def test_mixed_string_uuid(ids):
     else:
         assert pa.types.is_string(arr.type)
         assert arr.to_pylist() == [str(i) for i in ids]
+
+
+@given(st.lists(st.binary(max_size=32), min_size=1))
+def test_binary_ids(ids):
+    arr = id_array(ids)
+    assert isinstance(arr, pa.Array)
+    assert len(arr) == len(ids)
+
+    assert pa.types.is_binary_view(arr.type)
+    assert arr.to_pylist() == ids
+
+
+@given(st.lists(st.one_of(st.emails(), st.binary(max_size=32)), min_size=1))
+def test_mixed_object_ids(ids):
+    arr = id_array(ids)
+    assert isinstance(arr, pa.Array)
+    assert len(arr) == len(ids)
+
+    for id1, id2 in zip(arr.to_pylist(), ids):
+        if not isinstance(id1, bytes):
+            id1 = str(id1).encode("utf8")
+        if not isinstance(id2, bytes):
+            id2 = str(id2).encode("utf8")
+        assert id1 == id2

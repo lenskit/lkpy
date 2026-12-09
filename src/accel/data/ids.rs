@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, FixedSizeBinaryBuilder, NullArray};
+use arrow::array::{ArrayRef, BinaryViewBuilder, FixedSizeBinaryBuilder, NullArray};
 use arrow::{
     array::{ArrayData, Int32Builder, Int64Builder, StringBuilder},
     pyarrow::PyArrowType,
@@ -117,6 +117,10 @@ impl IdArrayAccumulator for EmptyAccumulator {
             let mut accum = StringBuilder::with_capacity(self.size, self.size * 16);
             accum.append_value(s);
             Box::new(StringAccumulator { accum })
+        } else if let Ok(b) = id.extract::<&[u8]>() {
+            let mut accum = BinaryViewBuilder::with_capacity(self.size);
+            accum.append_value(b);
+            Box::new(BinAccumulator { accum })
         } else {
             return Err(PyTypeError::new_err(format!(
                 "unsupported type: {}",
@@ -220,9 +224,42 @@ impl IdArrayAccumulator for StringAccumulator {
         if let Ok(s) = id.extract::<&str>() {
             self.accum.append_value(s);
             Ok(None)
+        } else if let Ok(bs) = id.extract::<&[u8]>() {
+            let mut accum = BinaryViewBuilder::with_capacity(self.accum.values_capacity());
+            let array = self.accum.finish();
+            for s in array.into_iter() {
+                accum.append_value(s.unwrap().as_bytes());
+            }
+            accum.append_value(bs);
+            Ok(Some(Box::new(BinAccumulator { accum })))
         } else {
             self.accum.append_value(id.str()?.to_str()?);
             Ok(None)
+        }
+    }
+
+    fn finish(&mut self) -> ArrayRef {
+        Arc::new(self.accum.finish())
+    }
+}
+
+struct BinAccumulator {
+    accum: BinaryViewBuilder,
+}
+
+impl IdArrayAccumulator for BinAccumulator {
+    fn append<'py>(
+        &mut self,
+        id: Bound<'py, PyAny>,
+    ) -> PyResult<Option<Box<dyn IdArrayAccumulator>>> {
+        if let Ok(b) = id.extract::<&[u8]>() {
+            self.accum.append_value(b);
+            Ok(None)
+        } else if let Ok(s) = id.extract::<&str>() {
+            self.accum.append_value(s.as_bytes());
+            Ok(None)
+        } else {
+            Err(PyTypeError::new_err("unsupported mixed type"))
         }
     }
 
