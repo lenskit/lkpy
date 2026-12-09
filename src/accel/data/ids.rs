@@ -8,14 +8,17 @@
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, NullArray};
+use arrow::array::{ArrayRef, FixedSizeBinaryBuilder, NullArray};
 use arrow::{
     array::{ArrayData, Int32Builder, Int64Builder, StringBuilder},
     pyarrow::PyArrowType,
 };
-use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::exceptions::{PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyFloat, PyList};
+use uuid::Uuid;
+
+use crate::errors::PythonizeError;
 
 /// Convert a sequence of IDs into an array.
 #[pyfunction]
@@ -67,6 +70,11 @@ impl IdArrayAccumulator for AccumBox {
         if id.is_none() {
             return Err(PyValueError::new_err("None is not a valid ID"));
         }
+        if id.is_instance_of::<PyFloat>() {
+            return Err(PyTypeError::new_err(
+                "floating-point values are not valid IDs",
+            ));
+        }
         if let Some(accum) = self.accum.append(id)? {
             self.accum = accum;
         }
@@ -101,6 +109,10 @@ impl IdArrayAccumulator for EmptyAccumulator {
             let mut accum = Int64Builder::with_capacity(self.size);
             accum.append_value(n);
             Box::new(Int64IdAccumulator { accum })
+        } else if let Ok(_) = id.extract::<Uuid>() {
+            let mut builder = UUIDAccumulator::with_capacity(self.size);
+            builder.append(id)?;
+            Box::new(builder)
         } else if let Ok(s) = id.extract::<&str>() {
             let mut accum = StringBuilder::with_capacity(self.size, self.size * 16);
             accum.append_value(s);
@@ -211,6 +223,46 @@ impl IdArrayAccumulator for StringAccumulator {
         } else {
             self.accum.append_value(id.str()?.to_str()?);
             Ok(None)
+        }
+    }
+
+    fn finish(&mut self) -> ArrayRef {
+        Arc::new(self.accum.finish())
+    }
+}
+
+struct UUIDAccumulator {
+    accum: FixedSizeBinaryBuilder,
+}
+
+impl UUIDAccumulator {
+    fn with_capacity(size: usize) -> Self {
+        let accum = FixedSizeBinaryBuilder::with_capacity(size, 16);
+        Self { accum }
+    }
+}
+
+impl IdArrayAccumulator for UUIDAccumulator {
+    fn append<'py>(
+        &mut self,
+        id: Bound<'py, PyAny>,
+    ) -> PyResult<Option<Box<dyn IdArrayAccumulator>>> {
+        if let Ok(u) = id.extract::<Uuid>() {
+            self.accum
+                .append_value(&u.as_bytes())
+                .pythonize_err::<_, PyRuntimeError>("invalid UUID")?;
+            Ok(None)
+        } else {
+            let mut accum =
+                StringBuilder::with_capacity(self.accum.capacity(), self.accum.capacity() * 8);
+            let current = self.accum.finish();
+            for val in current.into_iter() {
+                let uuid = Uuid::from_slice(val.unwrap()).unwrap();
+                accum.append_value(uuid.to_string());
+            }
+            let mut accum = StringAccumulator { accum };
+            accum.append(id)?;
+            Ok(Some(Box::new(accum)))
         }
     }
 

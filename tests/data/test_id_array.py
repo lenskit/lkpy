@@ -4,6 +4,8 @@
 # Licensed under the MIT license, see LICENSE.md for details.
 # SPDX-License-Identifier: MIT
 
+from uuid import UUID
+
 import numpy as np
 import pyarrow as pa
 from numpy.testing import assert_array_equal
@@ -166,12 +168,24 @@ def test_numpy_str_arrays(ids):
     assert_array_equal(arr.to_numpy(zero_copy_only=False), ids)
 
 
-@mark.xfail(reason="UUIDs not yet supported")
 @given(st.lists(st.uuids(), min_size=1))
 def test_uuids(ids):
     arr = id_array(ids)
     assert isinstance(arr, pa.Array)
-    assert pa.types.is_binary(arr.type)
     assert arr.type == pa.uuid()
     assert len(arr) == len(ids)
-    assert arr == ids
+    assert arr.to_pylist() == ids
+
+
+@given(st.lists(st.one_of(st.emails(), st.uuids()), min_size=1))
+def test_mixed_string_uuid(ids):
+    arr = id_array(ids)
+    assert isinstance(arr, pa.Array)
+    assert len(arr) == len(ids)
+
+    if all(isinstance(i, UUID) for i in ids):
+        assert arr.type == pa.uuid()
+        assert arr.to_pylist() == ids
+    else:
+        assert pa.types.is_string(arr.type)
+        assert arr.to_pylist() == [str(i) for i in ids]

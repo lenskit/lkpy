@@ -44,7 +44,12 @@ def id_array(ids: IDSequence) -> pa.Array:
             raise TypeError(f"floating type {ids.type} not allowed for ID array")
         return ids
 
-    return _data_accel.id_array(ids)
+    arr = _data_accel.id_array(ids)
+    if pa.types.is_fixed_size_binary(arr.type):
+        # only way these arise is UUIDs
+        arr = pa.UuidArray.from_storage(pa.uuid(), arr)
+
+    return arr
 
 
 def get_indexer(sel) -> Selector[Any]:

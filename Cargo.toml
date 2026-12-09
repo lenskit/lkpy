@@ -13,7 +13,7 @@ path = "src/accel/lib.rs"
 
 [dependencies]
 log = { version = "^0.4", features = ["release_max_level_debug", "serde"] }
-pyo3 = { version = "^0.29", features = ["abi3-py312", "extension-module"] }
+pyo3 = { version = "^0.29", features = ["abi3-py312", "extension-module", "uuid"] }
 thiserror = "^2"
 
 arc-swap = "^1.9"
@@ -28,6 +28,7 @@ rand = "^0.10"
 rand_pcg = "^0.10"
 rustc-hash = "^2.1.1"
 sha1 = "^0.11"
+uuid = "^1.29"
 xxhash-rust = { version = "^0.8", features = ["xxh3"] }
 
 peg = "^0.8"
