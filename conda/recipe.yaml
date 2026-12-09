@@ -42,6 +42,7 @@ outputs:
         - scipy >=1.13,<2
         - pytorch >=2.4,<3
         - threadpoolctl >=3.0
+        - backports.zstd >=1.0
         - structlog >=23.2
         - rich >=13.5
         - pyzmq >=26
