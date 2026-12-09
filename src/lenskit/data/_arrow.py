@@ -8,9 +8,11 @@
 Arrow utility functions.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable
 from functools import partial
-from typing import Any, Literal, overload
+from typing import Any, Literal, NamedTuple, overload
 
 import numpy as np
 import pyarrow as pa
@@ -23,6 +25,30 @@ from ._mtarray import MTArray
 from .types import IDSequence
 
 type Selector[A] = Callable[[MTArray | A | None], A | None]
+"Type of array selectors."
+
+
+class SequenceExtent(NamedTuple):
+    start: int
+    end: int
+    length: int
+
+    @classmethod
+    def from_slice(cls, slc: slice, length: int) -> SequenceExtent:
+        if slc.step and slc.step != 1:
+            raise ValueError("slices with steps unsupported")
+        start = slc.start or 0
+        if start < 0:
+            start = length + start
+
+        if slc.stop is None:
+            slen = length - start
+        elif slc.stop < 0:
+            slen = length - start + slc.stop
+        else:
+            slen = slc.stop - start
+
+        return SequenceExtent(start, start + slen, slen)
 
 
 def id_array(ids: IDSequence) -> pa.Array:
@@ -106,17 +132,13 @@ def arrow_slice[A](sel: slice, array: MTArray | A | None) -> A | None:
 
     if sel.step and sel.step != 1:
         raise ValueError("slices with steps unsupported")
-    start = sel.start or 0
-    if start < 0:
-        start = len(array) + start
-    if sel.stop is None:
-        slen = len(array) - start
-    elif sel.stop < 0:
-        slen = len(array) - start + sel.stop
-    else:
-        slen = sel.stop - start
 
-    return array.slice(start, slen)
+    ext = SequenceExtent.from_slice(sel, len(array))
+
+    if ext.length < 0:
+        raise ValueError("reverse slices unsupported")
+
+    return array.slice(ext.start, ext.length)
 
 
 @overload
