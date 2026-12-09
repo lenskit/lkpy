@@ -52,21 +52,21 @@ def test_arrow_scalars():
 def test_some_strings():
     arr = id_array(["foo", "bar"])
     assert isinstance(arr, pa.Array)
-    assert arr.type == pa.string()
+    assert arr.type == pa.string_view()
     assert arr.to_pylist() == ["foo", "bar"]
 
 
 def test_mixed_int_string():
     arr = id_array([42, "ZELGO MER"])
     assert isinstance(arr, pa.Array)
-    assert arr.type == pa.string()
+    assert arr.type == pa.string_view()
     assert arr.to_pylist() == ["42", "ZELGO MER"]
 
 
 def test_mixed_again():
     arr = id_array([42, "ZELGO MER", 78])
     assert isinstance(arr, pa.Array)
-    assert arr.type == pa.string()
+    assert arr.type == pa.string_view()
     assert arr.to_pylist() == ["42", "ZELGO MER", "78"]
 
 
@@ -93,7 +93,7 @@ def test_many_ints(ids):
 def test_many_strings(ids):
     arr = id_array(ids)
     assert isinstance(arr, pa.Array)
-    assert pa.types.is_string(arr.type)
+    assert pa.types.is_string_view(arr.type)
     assert len(arr) == len(ids)
     assert arr.to_pylist() == ids
 
@@ -187,7 +187,7 @@ def test_mixed_string_uuid(ids):
         assert arr.type == pa.uuid()
         assert arr.to_pylist() == ids
     else:
-        assert pa.types.is_string(arr.type)
+        assert pa.types.is_string_view(arr.type)
         assert arr.to_pylist() == [str(i) for i in ids]
 
 

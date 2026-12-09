@@ -8,9 +8,9 @@
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, BinaryViewBuilder, FixedSizeBinaryBuilder, NullArray};
+use arrow::array::{Array, ArrayRef, BinaryViewBuilder, FixedSizeBinaryBuilder, NullArray};
 use arrow::{
-    array::{ArrayData, Int32Builder, Int64Builder, StringBuilder},
+    array::{ArrayData, Int32Builder, Int64Builder, StringViewBuilder},
     pyarrow::PyArrowType,
 };
 use pyo3::exceptions::{PyRuntimeError, PyTypeError, PyValueError};
@@ -114,7 +114,7 @@ impl IdArrayAccumulator for EmptyAccumulator {
             builder.append(id)?;
             Box::new(builder)
         } else if let Ok(s) = id.extract::<&str>() {
-            let mut accum = StringBuilder::with_capacity(self.size, self.size * 16);
+            let mut accum = StringViewBuilder::with_capacity(self.size);
             accum.append_value(s);
             Box::new(StringAccumulator { accum })
         } else if let Ok(b) = id.extract::<&[u8]>() {
@@ -157,8 +157,7 @@ impl IdArrayAccumulator for Int32IdAccumulator {
             accum.append_value(n);
             Ok(Some(Box::new(Int64IdAccumulator { accum })))
         } else if let Ok(s) = id.extract::<&str>() {
-            let mut accum =
-                StringBuilder::with_capacity(self.accum.capacity(), self.accum.capacity() * 8);
+            let mut accum = StringViewBuilder::with_capacity(self.accum.capacity());
             let current = self.accum.finish();
             for val in current.into_iter() {
                 accum.append_value(&val.unwrap().to_string());
@@ -191,8 +190,7 @@ impl IdArrayAccumulator for Int64IdAccumulator {
             self.accum.append_value(n);
             Ok(None)
         } else if let Ok(s) = id.extract::<&str>() {
-            let mut accum =
-                StringBuilder::with_capacity(self.accum.capacity(), self.accum.capacity() * 8);
+            let mut accum = StringViewBuilder::with_capacity(self.accum.capacity());
             let current = self.accum.finish();
             for val in current.into_iter() {
                 accum.append_value(&val.unwrap().to_string());
@@ -213,7 +211,7 @@ impl IdArrayAccumulator for Int64IdAccumulator {
 }
 
 struct StringAccumulator {
-    accum: StringBuilder,
+    accum: StringViewBuilder,
 }
 
 impl IdArrayAccumulator for StringAccumulator {
@@ -225,8 +223,8 @@ impl IdArrayAccumulator for StringAccumulator {
             self.accum.append_value(s);
             Ok(None)
         } else if let Ok(bs) = id.extract::<&[u8]>() {
-            let mut accum = BinaryViewBuilder::with_capacity(self.accum.values_capacity());
             let array = self.accum.finish();
+            let mut accum = BinaryViewBuilder::with_capacity(array.len() * 2);
             for s in array.into_iter() {
                 accum.append_value(s.unwrap().as_bytes());
             }
@@ -290,8 +288,7 @@ impl IdArrayAccumulator for UUIDAccumulator {
                 .pythonize_err::<_, PyRuntimeError>("invalid UUID")?;
             Ok(None)
         } else {
-            let mut accum =
-                StringBuilder::with_capacity(self.accum.capacity(), self.accum.capacity() * 8);
+            let mut accum = StringViewBuilder::with_capacity(self.accum.capacity());
             let current = self.accum.finish();
             for val in current.into_iter() {
                 let uuid = Uuid::from_slice(val.unwrap()).unwrap();
