@@ -28,6 +28,7 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
   ignoring the metric set in the search spec or tuning defaults; also added ``LogRBP`` to the
   ``--metric`` choices (:issue:`1255`, :pr:`1278`).
 - Added :func:`lenskit.data.id_array` function for efficient ID array construction (:pr:`1281`).
+- Added :class:`lenskit.data.IndexedArray` class to replace internal use of Pandas ``Series`` (:pr:`1283`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
