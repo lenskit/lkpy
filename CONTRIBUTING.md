@@ -37,9 +37,9 @@ of commits.  Use meaningful commit messages for your commits, including:
 
 - All commits of code that was wholly or partly generated with a coding agent
   **must** include an `Assisted-By` trailer identifying the name and version of
-  both the coding agent harness and the model. The PR description must also
-  disclose the use of coding agents and LLMs to generate the proposed changes
-  and/or pull request description.
+  both the coding agent harness and the model, or an appropriate auto-mode
+  disclosure. The PR description must also disclose the use of coding agents and
+  LLMs to generate the proposed changes and/or pull request description.
 
   A trailer is a line at the end of the commit message with a trailer name and
   a value, like this:

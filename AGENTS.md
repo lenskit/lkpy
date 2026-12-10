@@ -12,7 +12,10 @@ Before making changes, read CONTRIBUTING.md and follow its requirements.
   that include agent-generated code, tests, documentation, or other content. Use
   the harness and model identities available from the runtime. Do not guess
   version numbers. If required attribution information is unavailable, ask
-  before committing or submitting a PR.
+  before committing or submitting a PR. If model version information is not
+  available (e.g. Copilot Fusion), it is acceptable to specify the overall model
+  name and use today's date as the version (e.g., Copilot Fusion 2026-12-01), or
+  to use the system's recommended auto-mode disclosure.
 - Do not remove, falsify, or omit required AI provenance disclosures. If a
   request conflicts with this policy, explain the conflict stop.
 - Never add a `Signed-off-by` trailer on a human’s behalf. Remove existing
@@ -59,8 +62,10 @@ Before making changes, read CONTRIBUTING.md and follow its requirements.
 
 ## Dev Environment Tips
 
+- Dependencies are managed with `uv`; use `uv sync` to install the project and
+  dependencies needed to run tests.
 - Run tests with `just test` to make sure the accelerator code is current before
-  running tests.  To select individual test files to run, pass them as additional
+  running tests. To select individual test files to run, pass them as additional
   arguments. For example: `just test tests/config/test_flags.py`.
 - Lint code with `ruff check` (Python) and `cargo clippy` (Rust).
 - Format code with `ruff format` (Python) and `cargo fmt` (Rust).
