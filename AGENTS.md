@@ -63,7 +63,8 @@ Before making changes, read CONTRIBUTING.md and follow its requirements.
 ## Dev Environment Tips
 
 - Dependencies are managed with `uv`; use `uv sync` to install the project and
-  dependencies needed to run tests.
+  dependencies needed to run tests and pre-commit hooks.
+- Before making commits, set up the pre-commit hooks with `prek install`.
 - Run tests with `just test` to make sure the accelerator code is current before
   running tests. To select individual test files to run, pass them as additional
   arguments. For example: `just test tests/config/test_flags.py`.
