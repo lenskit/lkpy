@@ -36,6 +36,10 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
   (:issue:`1282`).
 - Added :func:`lenskit.data.id_array` function for efficient ID array construction (:pr:`1281`).
 - Added :class:`lenskit.data.IndexedArray` class to replace internal use of Pandas ``Series`` (:pr:`1283`).
+- Added configurable tuning metrics.  ``search.metric`` can be a metric class name, a
+  ``module:Class`` path, or a table with a ``name`` and metric options, such as
+  ``{ name = "RBP", patience = 0.5 }``.  The new ``search.direction`` sets whether to
+  minimize or maximize the metric (:issue:`1255`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
