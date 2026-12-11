@@ -98,7 +98,7 @@ class OptunaTuneResults(TuneResults):
         return result
 
     def _trial_config(self, trial: FrozenTrial) -> dict[str, JsonValue]:
-        point = SearchPoint(trial.params)
+        point = SearchPoint(dict(trial.params))
         if self.iterative:
             point.params["epochs"] = self._best_epoch(trial) + 1
 
