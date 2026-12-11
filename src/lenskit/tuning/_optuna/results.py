@@ -56,22 +56,24 @@ class OptunaTuneResults(TuneResults):
                 yield out_row
 
     def best_config(self):
-        best = self.study.best_trial
-        point = SearchPoint(best.params)
-        if self.iterative:
-            vals = [best.intermediate_values.get(i) for i in range(best.last_step + 1)]
-            match self.study.direction:
-                case StudyDirection.MAXIMIZE:
-                    point.params["epochs"] = np.argmax(vals).item() + 1
-                case StudyDirection.MINIMIZE:
-                    point.params["epochs"] = np.argmin(vals).item() + 1
-                case _:  # pragma: nocover
-                    raise RuntimeError("unexpected study direction")
-
-        return point.to_config()
+        return self._trial_config(self.study.best_trial)
 
     def best_result(self) -> dict[str, JsonValue]:
         return self._trial_result(self.study.best_trial)
+
+    def _best_epoch(self, trial: FrozenTrial) -> int:
+        """
+        Get the index of a trial's best epoch (the first, if tied) in the study direction.
+        """
+        assert trial.last_step is not None
+        vals = [trial.intermediate_values.get(i) for i in range(trial.last_step + 1)]
+        match self.study.direction:
+            case StudyDirection.MAXIMIZE:
+                return np.argmax(vals).item()
+            case StudyDirection.MINIMIZE:
+                return np.argmin(vals).item()
+            case _:  # pragma: nocover
+                raise RuntimeError("unexpected study direction")
 
     def _trial_result(
         self, trial: FrozenTrial, *, include_config: bool = True
@@ -80,12 +82,10 @@ class OptunaTuneResults(TuneResults):
         result: dict[str, JsonValue]
 
         if self.iterative:
-            assert trial.last_step is not None
-            vals = [trial.intermediate_values.get(i) for i in range(trial.last_step + 1)]
-            epoch = np.argmax(vals).item()
+            epoch = self._best_epoch(trial)
             result = {
-                self.spec.search.metric: vals[epoch],
-                "epochs": epoch,
+                self.spec.search.metric: trial.intermediate_values[epoch],
+                "epochs": epoch + 1,
                 "attempted_epochs": len(trial.intermediate_values),
                 "final_metric": trial.value,
             }
@@ -100,8 +100,6 @@ class OptunaTuneResults(TuneResults):
     def _trial_config(self, trial: FrozenTrial) -> dict[str, JsonValue]:
         point = SearchPoint(trial.params)
         if self.iterative:
-            assert trial.last_step is not None
-            vals = [trial.intermediate_values.get(i) for i in range(trial.last_step + 1)]
-            point.params["epochs"] = np.argmax(vals).item()
+            point.params["epochs"] = self._best_epoch(trial) + 1
 
         return point.to_config()
