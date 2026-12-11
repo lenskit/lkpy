@@ -13,6 +13,7 @@ from __future__ import annotations
 from lenskit.diagnostics import FieldError
 
 from ._adapt import from_interactions_df
+from ._arrow import id_array
 from ._attributes import EntityAttribute
 from ._batches import BatchedRange
 from ._builder import DatasetBuilder
@@ -68,6 +69,7 @@ __all__ = [
     "Vocabulary",
     "flatten_dict",
     "from_interactions_df",
+    "id_array",
     "key_dict",
     "load_amazon_ratings",
     "load_movielens",

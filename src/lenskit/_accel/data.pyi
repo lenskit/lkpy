@@ -23,6 +23,11 @@ def negative_mask(n: int, indices: pa.Int32Array) -> pa.BooleanArray:
     Efficiently create a boolean array that is true everywhere except ``indices``.
     """
 
+def id_array(ids: Sequence[ID]) -> pa.Array:
+    """
+    Helper implementation for :func:`lenskit.data.id_array`.
+    """
+
 def count_cooc(
     n_groups: int,
     n_items: int,
@@ -68,7 +73,7 @@ class IDIndex:
     Backend implementation for ID indexes / vocabularies.
     """
     def __init__(self, ids: pa.Array | None = None): ...
-    def get_index(self, id: ID) -> int: ...
+    def get_index(self, id: ID) -> int | None: ...
     def get_indexes(self, ids: pa.Array) -> pa.Int32Array: ...
     def id_array(self) -> pa.Array: ...
     def __len__(self) -> int: ...

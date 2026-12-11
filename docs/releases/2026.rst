@@ -31,6 +31,11 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
   when minimizing a metric such as RMSE.  ``epochs`` in ``best-result.json`` and
   ``trials.ndjson`` is now the number of epochs to train, matching ``best-config.json``,
   and is no longer listed in ``params`` (:issue:`1277`, :pr:`1286`).
+- 🐞 Fixed :class:`~lenskit.knn.UserKNNScorer` to normalize supplied user history before
+  applying ``min_sim``, so the threshold consistently measures cosine similarity
+  (:issue:`1282`).
+- Added :func:`lenskit.data.id_array` function for efficient ID array construction (:pr:`1281`).
+- Added :class:`lenskit.data.IndexedArray` class to replace internal use of Pandas ``Series`` (:pr:`1283`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 

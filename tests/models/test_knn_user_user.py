@@ -170,6 +170,34 @@ def test_uu_predict_live_ratings(ml_ratings):
     assert preds.loc[1016] == approx(3.62221550680778)
 
 
+def test_uu_predict_history_respects_min_sim():
+    ratings = pd.DataFrame(
+        [
+            (1, 1, 1.0),
+            (1, 2, 3.0),
+            (1, 3, 5.0),
+            (1, 4, 3.0),
+            (2, 1, 1.0),
+            (2, 2, 3.0),
+            (2, 3, 3.0),
+            (2, 4, 1.0),
+        ],
+        columns=["user_id", "item_id", "rating"],
+    ).astype({"rating": "f4"})
+    # Regression for #1282: the old history path compared a raw dot product (2.0)
+    # instead of its cosine similarity (about 0.707) against the 0.8 cutoff.
+    algo = UserKNNScorer(max_nbrs=10, min_sim=0.8, feedback="explicit")
+    algo.train(from_interactions_df(ratings))
+
+    history = ItemList.from_df(ratings[ratings.user_id == 1][["item_id", "rating"]])
+    items = ItemList([1, 2, 3, 4])
+    by_id = algo(RecQuery(user_id=1), items)
+    by_history = algo(RecQuery(user_id=1, history_items=history), items)
+
+    assert np.all(np.isnan(by_id.scores()))
+    assert np.all(np.isnan(by_history.scores()))
+
+
 def test_uu_predict_unknown_empty(ml_ds):
     algo = UserKNNScorer(k=30, min_nbrs=2)
     algo.train(ml_ds)

@@ -11,13 +11,15 @@ Basic data types used in data representations.
 # pyright: strict
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, NamedTuple, TypeAlias
 
 import numpy as np
 import pandas as pd
 import pyarrow as pa
+import torch
+from numpy.typing import NDArray
 from typing_extensions import TypeVar
 
 __all__ = [
@@ -56,6 +58,22 @@ type IDSequence = (
     | pd.Series[CoreID]
 )
 "Sequences of identifiers."
+
+type ArrayInput = NDArray[np.generic] | pa.Array | torch.Tensor | list[Hashable]
+"Type for array-like inputs."
+
+type ArrayMask = NDArray[np.bool_] | pa.BooleanArray | torch.Tensor
+"""
+Boolean masks for masking arrays and item lists.
+"""
+type ArrayIndex = NPVector[np.integer] | pa.Int32Array | Sequence[int] | torch.Tensor | int
+"""
+Supported indexers for position-based indexing of arrays and item lists.
+"""
+type ArrayIndexer = ArrayIndex | ArrayMask | slice
+"""
+Supported indexers for arrays and item lists.
+"""
 
 V = TypeVar("V", bound=np.number[Any], default=np.float32)
 NPMatrix: TypeAlias = np.ndarray[tuple[int, int], np.dtype[V]]

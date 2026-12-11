@@ -8,18 +8,74 @@
 Arrow utility functions.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable
 from functools import partial
-from typing import Any, Literal, overload
+from typing import Any, Literal, NamedTuple, overload
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import torch
 
+from lenskit._accel import data as _data_accel
+
 from ._mtarray import MTArray
+from .types import IDSequence
 
 type Selector[A] = Callable[[MTArray | A | None], A | None]
+"Type of array selectors."
+
+
+class SequenceExtent(NamedTuple):
+    start: int
+    end: int
+    length: int
+
+    @classmethod
+    def from_slice(cls, slc: slice, length: int) -> SequenceExtent:
+        if slc.step and slc.step != 1:
+            raise ValueError("slices with steps unsupported")
+        start = slc.start or 0
+        if start < 0:
+            start = length + start
+
+        if slc.stop is None:
+            slen = length - start
+        elif slc.stop < 0:
+            slen = length - start + slc.stop
+        else:
+            slen = slc.stop - start
+
+        return SequenceExtent(start, start + slen, slen)
+
+
+def id_array(ids: IDSequence) -> pa.Array:
+    """
+    Create an Arrow array of a sequence of IDs, intelligently selecting
+    an appropriate type.
+
+    Args:
+        ids:
+            The sequence of IDs to convert into an array.
+    Returns:
+        An Arrow array containing the IDs.
+    """
+    if isinstance(ids, np.ndarray):
+        ids = pa.array(ids)
+
+    if isinstance(ids, pa.Array):
+        if pa.types.is_floating(ids.type):
+            raise TypeError(f"floating type {ids.type} not allowed for ID array")
+        return ids
+
+    arr = _data_accel.id_array(ids)
+    if pa.types.is_fixed_size_binary(arr.type):
+        # only way these arise is UUIDs
+        arr = pa.UuidArray.from_storage(pa.uuid(), arr)
+
+    return arr
 
 
 def get_indexer(sel) -> Selector[Any]:
@@ -76,17 +132,13 @@ def arrow_slice[A](sel: slice, array: MTArray | A | None) -> A | None:
 
     if sel.step and sel.step != 1:
         raise ValueError("slices with steps unsupported")
-    start = sel.start or 0
-    if start < 0:
-        start = len(array) + start
-    if sel.stop is None:
-        slen = len(array) - start
-    elif sel.stop < 0:
-        slen = len(array) - start + sel.stop
-    else:
-        slen = sel.stop - start
 
-    return array.slice(start, slen)
+    ext = SequenceExtent.from_slice(sel, len(array))
+
+    if ext.length < 0:
+        raise ValueError("reverse slices unsupported")
+
+    return array.slice(ext.start, ext.length)
 
 
 @overload

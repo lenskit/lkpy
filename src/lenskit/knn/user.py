@@ -301,6 +301,7 @@ class UserKNNScorer(Component[ItemList], Trainable):
                 umean = 0
                 ratings[ui_nos[ui_mask]] = 1.0
 
+            ratings /= np.maximum(np.linalg.norm(ratings), np.finfo("f4").smallest_normal)
             return UserRatings(index, ratings, umean)
 
 

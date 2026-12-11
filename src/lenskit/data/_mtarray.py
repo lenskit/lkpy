@@ -83,8 +83,13 @@ class MTArray[NPT: np.generic]:
     def wrap(
         cls, array: NDArray[NPT] | torch.Tensor | pa.Array | pa.Tensor | Sequence | ArrayLike | None
     ) -> Self | None:
+        """
+        Wrap an array in a multi-type array.
+        """
         if array is None:
             return None
+        elif isinstance(array, MTArray):
+            return array
         else:
             return cls(array)
 
