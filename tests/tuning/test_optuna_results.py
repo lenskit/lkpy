@@ -107,3 +107,11 @@ def test_trials_use_each_trials_best_epoch_when_minimizing():
     assert second["RMSE"] == 0.96
     assert second["epochs"] == 3
     assert second["config"]["epochs"] == 3
+
+
+def test_result_params_exclude_epochs():
+    results = iterative_results(RMSE_SPEC, "minimize", RMSE_EPOCHS, RMSE_EPOCHS_LATER)
+
+    # epochs is not searched, so it belongs in the config but not the sampled params
+    assert results.best_result()["params"] == {"param": 0}
+    assert [t["params"] for t in results.trials()] == [{"param": 0}, {"param": 1}]
