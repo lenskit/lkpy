@@ -30,7 +30,7 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
 - 🐞 Fixed Optuna tuning results for iterative models reporting each trial's worst epoch
   when minimizing a metric such as RMSE.  ``epochs`` in ``best-result.json`` and
   ``trials.ndjson`` is now the number of epochs to train, matching ``best-config.json``,
-  and is no longer listed in ``params`` (:issue:`1277`).
+  and is no longer listed in ``params`` (:issue:`1277`, :pr:`1286`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
