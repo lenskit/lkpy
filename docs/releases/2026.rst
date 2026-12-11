@@ -27,6 +27,10 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
 - 🐞 Fixed bug in ``lenskit tune`` that always optimized RBP unless ``--metric`` was given,
   ignoring the metric set in the search spec or tuning defaults; also added ``LogRBP`` to the
   ``--metric`` choices (:issue:`1255`, :pr:`1278`).
+- 🐞 Fixed Optuna tuning results for iterative models reporting each trial's worst epoch
+  when minimizing a metric such as RMSE.  ``epochs`` in ``best-result.json`` and
+  ``trials.ndjson`` is now the number of epochs to train, matching ``best-config.json``,
+  and is no longer listed in ``params`` (:issue:`1277`, :pr:`1286`).
 - 🐞 Fixed :class:`~lenskit.knn.UserKNNScorer` to normalize supplied user history before
   applying ``min_sim``, so the threshold consistently measures cosine similarity
   (:issue:`1282`).
