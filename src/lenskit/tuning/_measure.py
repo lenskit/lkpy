@@ -6,6 +6,9 @@
 
 from __future__ import annotations
 
+import re
+
+import lenskit.metrics
 from lenskit import Pipeline
 from lenskit.batch import BatchPipelineRunner
 from lenskit.data import ItemList, ItemListCollection
@@ -17,11 +20,15 @@ from lenskit.metrics import (
     RBP,
     RMSE,
     Hit,
+    ListMetric,
     LogRBP,
     MeasurementCollector,
+    Metric,
     RecipRank,
 )
-from lenskit.schemas.tuning import TuningSpec
+from lenskit.metrics.predict import PredictMetric
+from lenskit.pipeline._types import import_path_string
+from lenskit.schemas.tuning import MetricConfig, SearchConfig, TuningSpec
 
 _log = get_logger(__name__)
 
@@ -33,15 +40,27 @@ def measure_pipeline(
     train_task: Task | None = None,
     test_task: Task | None = None,
 ):
+    rank_metrics: list[Metric] = [
+        RBP(),
+        LogRBP(),
+        DCG(),
+        NDCG(),
+        NDCG(n=10),
+        RecipRank(),
+        Hit(),
+        Hit(n=10),
+    ]
+    pred_metrics: list[Metric] = [RMSE(), MAE()]
+
+    objective = objective_metric(spec.search)
+    if isinstance(objective, PredictMetric):
+        pred_metrics = _with_metric(pred_metrics, objective)
+    elif objective is not None:
+        rank_metrics = _with_metric(rank_metrics, objective)
+
     collector = MeasurementCollector()
-    collector.add_metric(RBP())
-    collector.add_metric(LogRBP())
-    collector.add_metric(DCG())
-    collector.add_metric(NDCG())
-    collector.add_metric(NDCG(n=10))
-    collector.add_metric(RecipRank())
-    collector.add_metric(Hit())
-    collector.add_metric(Hit(n=10))
+    for metric in rank_metrics:
+        collector.add_metric(metric)
 
     pred_collector = None
 
@@ -50,8 +69,8 @@ def measure_pipeline(
     if pipe.node("rating-predictor", missing=None) is not None:
         runner.predict()
         pred_collector = MeasurementCollector()
-        pred_collector.add_metric(RMSE())
-        pred_collector.add_metric(MAE())
+        for metric in pred_metrics:
+            pred_collector.add_metric(metric)
 
     for result in runner.run_iter(pipe, test_users):
         log = _log.bind(key=result.key)
@@ -86,6 +105,69 @@ def measure_pipeline(
         agg_metrics["TestTime"] = test_task.duration
         agg_metrics["TestCPU"] = test_task.cpu_time
     return agg_metrics
+
+
+def objective_metric(search: SearchConfig) -> Metric | None:
+    """
+    Construct the metric that the search optimizes.
+
+    Raises:
+        ValueError:
+            If the metric is unknown or its options are invalid.
+        TypeError:
+            If the name is not a metric, or the metric has no per-list mean to
+            optimize.
+    """
+    match search.metric:
+        case None:
+            return None
+        case MetricConfig(name=name) as cfg:
+            options = cfg.options
+        case str(name):
+            options = {}
+            # Name@N is shorthand for n=N, matching ranking metric labels
+            if m := re.fullmatch(r"(\w+)@(\d+)", name):
+                name = m.group(1)
+                options = {"n": int(m.group(2))}
+
+    if ":" in name or "." in name:
+        try:
+            cls = import_path_string(name)
+        except (ImportError, AttributeError) as e:
+            raise ValueError(f"cannot import metric {name}: {e}") from e
+    else:
+        cls = getattr(lenskit.metrics, name, None)
+
+    if cls is None:
+        raise ValueError(f"unknown metric {name}")
+    elif not (isinstance(cls, type) and issubclass(cls, Metric)):
+        raise TypeError(f"{name} is not a metric")
+
+    try:
+        metric = cls(**options)
+    except TypeError as e:
+        raise ValueError(f"invalid options for metric {name}: {e}") from e
+
+    # the tuner optimizes the mean (or log mean, for LogRBP) over lists
+    if not isinstance(metric, ListMetric | PredictMetric | LogRBP):
+        raise TypeError(f"metric {name} has no per-list mean to optimize")
+
+    return metric
+
+
+def metric_label(search: SearchConfig) -> str:
+    """
+    Get the label of the search metric, used as its key in the results.
+    """
+    metric = objective_metric(search)
+    if metric is None:
+        raise RuntimeError("no metric specified")
+    return metric.label
+
+
+def _with_metric(metrics: list[Metric], metric: Metric) -> list[Metric]:
+    # replace any default with the same label, so their results don't collide
+    return [m for m in metrics if m.label != metric.label] + [metric]
 
 
 def _collect_means(collector: MeasurementCollector) -> dict[str, object]:

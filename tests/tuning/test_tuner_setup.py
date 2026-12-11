@@ -6,10 +6,10 @@
 
 from pathlib import Path
 
-from pytest import skip
+from pytest import raises, skip
 
 from lenskit.config import LenskitSettings, reconfigure
-from lenskit.schemas.tuning import TuningSpec
+from lenskit.schemas.tuning import MetricConfig, TuningSpec
 
 test_dir = Path(__file__).parent
 root_dir = test_dir.parent.parent
@@ -76,3 +76,60 @@ def test_ray_tuner_space():
 
     space = tuner.search_space()
     assert space is not None
+
+
+def test_tuner_metric_label():
+    try:
+        from lenskit.tuning import PipelineTuner
+    except ImportError:
+        skip("optuna not available")
+
+    spec = TuningSpec.load(Path("pipelines/als-implicit-search.toml"))
+    spec.search.metric = MetricConfig.model_validate({"name": "NDCG", "n": 5})
+    tuner = PipelineTuner(spec)
+
+    assert tuner.metric == "NDCG@5"
+
+
+def test_tuner_spec_metric_overrides_default_table():
+    try:
+        from lenskit.tuning import PipelineTuner
+    except ImportError:
+        skip("optuna not available")
+
+    with reconfigure(
+        LenskitSettings.model_validate(
+            {"tuning": {"defaults": {"metric": {"name": "NDCG", "n": 5}}}}
+        )
+    ):
+        # this spec sets metric = "RBP"
+        spec = TuningSpec.load(Path("pipelines/als-implicit-search.toml"))
+        tuner = PipelineTuner(spec)
+
+        assert tuner.spec.search.metric == "RBP"
+        assert tuner.metric == "RBP"
+
+
+def test_tuner_rejects_unknown_metric():
+    try:
+        from lenskit.tuning import PipelineTuner
+    except ImportError:
+        skip("optuna not available")
+
+    spec = TuningSpec.load(Path("pipelines/als-implicit-search.toml"))
+    spec.search.metric = "NotAMetric"
+    with raises(ValueError, match="unknown metric"):
+        PipelineTuner(spec)
+
+
+def test_tuner_rejects_prediction_metric_without_predictor():
+    try:
+        from lenskit.tuning import PipelineTuner
+    except ImportError:
+        skip("optuna not available")
+
+    # the implicit ALS pipeline only recommends, so there are no predictions for RMSE
+    spec = TuningSpec.load(Path("pipelines/als-implicit-search.toml"))
+    spec.search.metric = "RMSE"
+    with raises(ValueError, match="rating-predictor"):
+        PipelineTuner(spec)

@@ -20,6 +20,7 @@ from pydantic import JsonValue
 from lenskit.config import TuneSettings, lenskit_config
 from lenskit.data import Dataset, ItemListCollection
 from lenskit.logging import Task, get_logger
+from lenskit.metrics.predict import PredictMetric
 from lenskit.pipeline import PipelineBuilder
 from lenskit.pipeline.config import PipelineConfig
 from lenskit.pipeline.nodes import ComponentConstructorNode
@@ -27,6 +28,8 @@ from lenskit.random import RNGInput, spawn_seed
 from lenskit.schemas.tuning import PipelineFile, TuningSpec
 from lenskit.splitting import TTSplit
 from lenskit.training import UsesTrainer
+
+from ._measure import metric_label, objective_metric
 
 _log = get_logger(__name__)
 
@@ -86,6 +89,14 @@ class BasePipelineTuner(ABC):
                 raise RuntimeError("attempted to search non-class component")
         self.pipe_name = pb.name
 
+        # build the metric now, so a bad configuration fails before training starts
+        objective = objective_metric(self.spec.search)
+        if (
+            isinstance(objective, PredictMetric)
+            and pb.node("rating-predictor", missing=None) is None
+        ):
+            raise ValueError(f"metric {objective.label} needs a pipeline with a rating-predictor")
+
     def set_data(
         self, train: Dataset | Path, test: ItemListCollection | Path, *, name: str | None = None
     ):
@@ -100,12 +111,11 @@ class BasePipelineTuner(ABC):
         self.data = TTSplit(train, test, name=name or train.name)
 
     @property
-    def metric(self):
-        metric = self.spec.search.metric
-        if metric is None:
-            raise RuntimeError("no metric specified")
-        else:
-            return metric
+    def metric(self) -> str:
+        """
+        The label of the metric to optimize.
+        """
+        return metric_label(self.spec.search)
 
     @property
     def mode(self) -> Literal["min", "max"]:

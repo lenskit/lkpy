@@ -110,14 +110,6 @@ class RayPipelineTuner(BasePipelineTuner):
             resources["GPU"] = self.spec.search.num_gpus * self.settings.gpu_mult
         self.harness = ray.tune.with_resources(harness, resources)
 
-    @property
-    def metric(self):
-        metric = self.spec.search.metric
-        if metric is None:
-            raise RuntimeError("no metric specified")
-        else:
-            return metric
-
     def create_tuner(self) -> ray.tune.Tuner:
         """
         Create a Ray tuner for the search.
