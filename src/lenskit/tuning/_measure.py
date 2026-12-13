@@ -148,7 +148,7 @@ def objective_metric(search: SearchConfig) -> Metric | None:
     except TypeError as e:
         raise ValueError(f"invalid options for metric {name}: {e}") from e
 
-    # the tuner optimizes the mean (or log mean, for LogRBP) over lists
+    # the tuner needs a mean over lists (LogRBP gives a log mean)
     if not isinstance(metric, ListMetric | PredictMetric | LogRBP):
         raise TypeError(f"metric {name} has no per-list mean to optimize")
 

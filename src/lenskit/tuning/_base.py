@@ -20,6 +20,7 @@ from pydantic import JsonValue
 from lenskit.config import TuneSettings, lenskit_config
 from lenskit.data import Dataset, ItemListCollection
 from lenskit.logging import Task, get_logger
+from lenskit.metrics import Metric
 from lenskit.metrics.predict import PredictMetric
 from lenskit.pipeline import PipelineBuilder
 from lenskit.pipeline.config import PipelineConfig
@@ -29,7 +30,7 @@ from lenskit.schemas.tuning import PipelineFile, TuningSpec
 from lenskit.splitting import TTSplit
 from lenskit.training import UsesTrainer
 
-from ._measure import metric_label, objective_metric
+from ._measure import objective_metric
 
 _log = get_logger(__name__)
 
@@ -49,6 +50,7 @@ class BasePipelineTuner(ABC):
     pipe_name: str | None
     random_seed: np.random.SeedSequence
     iterative: bool
+    objective: Metric | None
 
     data: TTSplit
 
@@ -90,12 +92,14 @@ class BasePipelineTuner(ABC):
         self.pipe_name = pb.name
 
         # build the metric now, so a bad configuration fails before training starts
-        objective = objective_metric(self.spec.search)
+        self.objective = objective_metric(self.spec.search)
         if (
-            isinstance(objective, PredictMetric)
+            isinstance(self.objective, PredictMetric)
             and pb.node("rating-predictor", missing=None) is None
         ):
-            raise ValueError(f"metric {objective.label} needs a pipeline with a rating-predictor")
+            raise ValueError(
+                f"metric {self.objective.label} needs a pipeline with a rating-predictor"
+            )
 
     def set_data(
         self, train: Dataset | Path, test: ItemListCollection | Path, *, name: str | None = None
@@ -115,7 +119,9 @@ class BasePipelineTuner(ABC):
         """
         The label of the metric to optimize.
         """
-        return metric_label(self.spec.search)
+        if self.objective is None:
+            raise RuntimeError("no metric specified")
+        return self.objective.label
 
     @property
     def mode(self) -> Literal["min", "max"]:

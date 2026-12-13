@@ -106,6 +106,7 @@ def test_measure_replaces_default_with_same_label(ml_ds: Dataset):
     spec = TuningSpec.load(Path("pipelines/als-implicit-search.toml"))
     spec.search.metric = MetricConfig.model_validate({"name": "RBP", "patience": 0.5})
 
+    # a small sample of users keeps this test fast
     split = simple_test_pair(ml_ds, n_users=50, rng=np.random.default_rng(42))
     pipe = topn_pipeline(PopScorer())
     pipe.train(split.train)
