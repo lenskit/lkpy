@@ -88,8 +88,11 @@ class SearchConfig(BaseModel):
 
     direction: Literal["min", "max"] | None = None
     """
-    Whether to minimize or maximize the metric.  If unset, ``RMSE`` and ``MAE``
-    are minimized and other metrics are maximized.
+    Whether to minimize or maximize the metric.  If unset, prediction metrics
+    such as ``RMSE`` are minimized and other metrics are maximized.
+
+    Stability:
+        Experimental
     """
 
     list_length: int | None = None
@@ -137,23 +140,19 @@ class SearchConfig(BaseModel):
     The frequency for saving checkpoints (only supported by Ray).
     """
 
-    @property
-    def metric_name(self) -> str | None:
-        """
-        The name of the configured metric, without its options.
-        """
-        if isinstance(self.metric, MetricConfig):
-            return self.metric.name
-        else:
-            return self.metric
-
     def resolved_direction(self) -> Literal["min", "max"]:
         """
         Get the metric optimization direction.
         """
         if self.direction is not None:
             return self.direction
-        elif self.metric_name in ("RMSE", "MAE"):
+
+        # imported here because the tuning code imports this module
+        from lenskit.metrics.predict import PredictMetric
+        from lenskit.tuning._measure import objective_metric
+
+        # check the metric itself, so paths such as lenskit.metrics:RMSE also work
+        if isinstance(objective_metric(self), PredictMetric):
             return "min"
         else:
             return "max"
@@ -191,6 +190,9 @@ class SearchConfig(BaseModel):
         theirs = other.model_dump(
             exclude_unset=True, exclude_defaults=True, exclude_computed_fields=True
         )
+        if "metric" in theirs and "direction" not in theirs:
+            # our direction was for our metric, not theirs
+            ours["direction"] = None
         combined = ours | theirs
         return self.model_validate(combined)
 

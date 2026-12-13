@@ -50,13 +50,12 @@ def test_require_choices():
 def test_metric_name():
     search = SearchConfig(metric="RBP")
     assert search.metric == "RBP"
-    assert search.metric_name == "RBP"
 
 
 def test_metric_table_options():
     search = SearchConfig.model_validate({"metric": {"name": "RBP", "patience": 0.5}})
     assert isinstance(search.metric, MetricConfig)
-    assert search.metric_name == "RBP"
+    assert search.metric.name == "RBP"
     assert search.metric.options == {"patience": 0.5}
 
 
@@ -119,6 +118,11 @@ def test_direction_minimizes_rmse_table():
     assert search.resolved_direction() == "min"
 
 
+def test_direction_minimizes_rmse_path():
+    # the direction comes from the metric class, not from its name
+    assert SearchConfig(metric="lenskit.metrics:RMSE").resolved_direction() == "min"
+
+
 def test_direction_maximizes_rbp():
     assert SearchConfig(metric="RBP").resolved_direction() == "max"
 
@@ -126,6 +130,19 @@ def test_direction_maximizes_rbp():
 def test_direction_override():
     search = SearchConfig(metric="RBP", direction="min")
     assert search.resolved_direction() == "min"
+
+
+def test_merge_new_metric_drops_default_direction():
+    # the defaults minimize RMSE; that must not carry over to the spec's RBP
+    defaults = SearchConfig(metric="RMSE", direction="min")
+    merged = defaults.merge(SearchConfig(metric="RBP"))
+    assert merged.resolved_direction() == "max"
+
+
+def test_merge_keeps_default_direction():
+    defaults = SearchConfig(metric="RBP", direction="min")
+    merged = defaults.merge(SearchConfig(max_points=10))
+    assert merged.resolved_direction() == "min"
 
 
 def test_merge_string_metric_replaces_table():

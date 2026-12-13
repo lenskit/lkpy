@@ -101,6 +101,8 @@ def tune(
     spec.search.update_max_points(max_points)
     if metric is not None:
         spec.search.metric = metric
+        # the spec's direction was for its own metric
+        spec.search.direction = None
     if method is not None:
         spec.search.method = method
     if on_error is not None:
