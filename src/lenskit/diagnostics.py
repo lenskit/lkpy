@@ -8,6 +8,22 @@
 Warning and error classes and general LensKit diagnostic code.
 """
 
+from os import fspath
+from pathlib import Path
+
+_lk_root = Path(__file__).parent
+
+
+def lenskit_source_prefix(*mod: str) -> tuple[str, ...]:
+    """
+    Return LensKit source prefixes suitable for ``skip_file_prefixes``
+    in :func:`warnings.warn`.
+    """
+    paths = tuple(fspath(_lk_root / m) for m in mod)
+    if not paths:
+        paths = (fspath(_lk_root),)
+    return paths
+
 
 class DataWarning(UserWarning):
     """
