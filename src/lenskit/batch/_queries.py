@@ -196,7 +196,7 @@ def normalize_query_input(
     try:
         q_first = next(q_iter)
     except StopIteration:
-        return tuple, [], 0
+        return NormalizedQueryBatch(tuple, [], 0)
 
     q_first = _resolve_batch_request(q_first)
     if isinstance(q_first.query.query_id, tuple):
