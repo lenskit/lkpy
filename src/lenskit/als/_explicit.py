@@ -45,7 +45,7 @@ class BiasedMFScorer(ALSBase):
         Caller
     """
 
-    config: BiasedMFConfig
+    config: BiasedMFConfig  # ty: ignore[incompatible-mutable-override]
     bias: BiasModel
 
     def create_trainer(self, data, options):

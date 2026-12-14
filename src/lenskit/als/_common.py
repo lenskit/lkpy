@@ -192,7 +192,7 @@ class ALSBase(UsesTrainer, Component[ItemList], ABC):
         return items
 
 
-class ALSTrainerBase[Scorer, Config](ModelTrainer):
+class ALSTrainerBase[Scorer: ALSBase, Config: ALSConfig](ModelTrainer):
     scorer: Scorer
 
     rng: np.random.Generator

@@ -66,7 +66,7 @@ class ImplicitMFScorer(ALSBase):
         Caller
     """
 
-    config: ImplicitMFConfig
+    config: ImplicitMFConfig  # ty: ignore[incompatible-mutable-override]
 
     _OtOr: NPMatrix
 
@@ -74,15 +74,13 @@ class ImplicitMFScorer(ALSBase):
         return ImplicitMFTrainer(self, data, options)
 
     @override
-    def new_user_embedding(
-        self, user_num: int | None, user_items: ItemList
-    ) -> tuple[NPVector, None]:
-        ri_idxes = user_items.numbers(vocabulary=self.items)
+    def new_user_embedding(self, user_num: int | None, items: ItemList) -> tuple[NPVector, None]:
+        ri_idxes = items.numbers(vocabulary=self.items)
 
         ri_good = ri_idxes >= 0
         ri_it = ri_idxes[ri_good]
         if self.config.use_ratings:
-            ratings = user_items.field("rating")
+            ratings = items.field("rating")
             if ratings is None:
                 raise ValueError("no ratings in user items")
             ri_val = ratings[ri_good] * self.config.weight
