@@ -193,7 +193,7 @@ class FlexMFTrainerBase(ModelTrainer, Generic[Comp, Cfg]):
         return {"loss": avg_loss}
 
     @abstractmethod
-    def train_batch(self, batch: FlexMFTrainingBatch) -> float:  # pragma: nocover
+    def train_batch(self, batch: FlexMFTrainingBatch) -> torch.Tensor:  # pragma: no cover
         """
         Compute and apply updates for a single batch.
 

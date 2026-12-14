@@ -46,7 +46,7 @@ class FlexMFExplicitScorer(FlexMFScorerBase):
     """
 
     global_bias: float
-    config: FlexMFExplicitConfig
+    config: FlexMFExplicitConfig  # ty: ignore[incompatible-mutable-override]
 
     def create_trainer(self, data, options):
         return FlexMFExplicitTrainer(self, data, options)

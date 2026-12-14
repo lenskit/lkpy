@@ -196,7 +196,7 @@ class FlexMFNCFTrainer(FlexMFImplicitTrainer):
     Trainer for the NCF Model. Repurposes ImplicitTrainer's loop.
     """
 
-    def create_model(self) -> FlexMFNCFModel:
+    def create_model(self) -> FlexMFNCFModel:  # ty: ignore[incompatible-method-override]
         return FlexMFNCFModel(
             gmf_e_size=self.config.embedding_size,
             mlp_e_size=self.config.mlp_embedding_size,  # type: ignore
@@ -218,7 +218,7 @@ class FlexMFNCFScorer(FlexMFScorerBase):
         Experimental
     """
 
-    config: FlexMFNCFConfig
+    config: FlexMFNCFConfig  # ty: ignore[incompatible-mutable-override]
 
     def create_trainer(self, data, options):
         return FlexMFNCFTrainer(self, data, options)
