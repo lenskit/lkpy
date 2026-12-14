@@ -76,7 +76,7 @@ class TrainingTests:
     Common tests for component training.
     """
 
-    component: type[Component]
+    component: ClassVar[type[Component]]
     config: Any = None
 
     def make_pipeline(self, model: Component):
