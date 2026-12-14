@@ -27,7 +27,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from scipy.sparse import coo_array, sparray
+from scipy.sparse import coo_array, csc_array
 
 from lenskit import _accel
 from lenskit.data import Dataset, FeedbackType, ItemList, QueryInput, RecQuery, Vocabulary
@@ -162,7 +162,7 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         # 1. Normalize item vectors to be mean-centered and unit-normalized
         # 2. Compute similarities with pairwise dot products
         timer = Stopwatch()
-        log.info("begining IKNN training")
+        log.info("beginning IKNN training")
 
         field = "rating" if self.config.explicit else None
         rmat = data.interactions().matrix().scipy(field, layout="coo").astype(np.float32)
@@ -214,6 +214,7 @@ class ItemKNNScorer(Component[ItemList], Trainable):
             n_items,
         )
 
+        assert smat.values is not None
         log.info("[%s] computed %d neighbor pairs", timer, len(smat.values))
         assert smat.offsets[-1].as_py() == len(smat.values), (
             f"{smat.offsets[-1]} != {len(smat.values)}"
@@ -225,30 +226,32 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         self.sim_matrix = smat
         log.debug("[%s] done, memory use %s", timer, max_memory())
 
-    def _center_ratings(self, log, timer, rmat: coo_array) -> tuple[sparray, np.ndarray | None]:
+    def _center_ratings(
+        self, log, timer, rmat: coo_array
+    ) -> tuple[coo_array | csc_array, np.ndarray | None]:
         if self.config.explicit:
-            rmat = rmat.tocsc()
-            counts = np.diff(rmat.indptr)
-            sums = rmat.sum(axis=0)
+            trmat = rmat.tocsc()
+            counts = np.diff(trmat.indptr)
+            sums = trmat.sum(axis=0)
             means = np.zeros(sums.shape, dtype=np.float32)
             # manual divide to avoid division by zero
             np.divide(sums, counts, out=means, where=counts > 0)
             if self.config.centering == "global":
-                rmat.data = rmat.data - np.mean(rmat.data, dtype=np.float64).astype(np.float32)
+                trmat.data = trmat.data - np.mean(trmat.data, dtype=np.float64).astype(np.float32)
             else:
-                rmat.data = rmat.data - np.repeat(means, counts)
-            if np.allclose(rmat.data, 0.0):
+                trmat.data = trmat.data - np.repeat(means, counts)
+            if np.allclose(trmat.data, 0.0):
                 log.warning("normalized ratings are zero, centering is not recommended")
                 warnings.warn(
                     "Ratings seem to have the same value, centering is not recommended.",
                     DataWarning,
                 )
             log.debug("[%s] centered, memory use %s", timer, max_memory())
-            return rmat, means
+            return trmat, means
         else:
             return rmat, None
 
-    def _normalize_rows(self, log, timer, rmat: sparray) -> coo_array:
+    def _normalize_rows(self, log, timer, rmat: coo_array | csc_array) -> coo_array:
         norms = spla.norm(rmat, 2, axis=0)
         # clamp small values to avoid divide by 0 (only appear when an entry is all 0)
         cmat = rmat / np.maximum(norms, np.finfo("f4").smallest_normal)
@@ -282,7 +285,7 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         # get rated item positions & limit to in-model items
         ri_nums = ratings.numbers(vocabulary=self.items, missing="negative")
         ri_mask = ri_nums >= 0
-        ri_arr = pa.array(ri_nums, mask=~ri_mask)
+        ri_arr = pa.array(ri_nums, mask=~ri_mask, type=pa.int32())
         n_invalid = ri_arr.null_count
         n_valid = len(ratings) - n_invalid
         trace(log, "%d of %d rated items in model", n_valid, len(ratings))
@@ -290,7 +293,7 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         # convert target item information
         ti_nums = items.numbers(vocabulary=self.items, missing="negative")
         ti_mask = ti_nums >= 0
-        ti_arr = pa.array(ti_nums, mask=~ti_mask)
+        ti_arr = pa.array(ti_nums, mask=~ti_mask, type=pa.int32())
         trace(log, "attempting to score %d of %d items", len(items) - ti_arr.null_count, len(items))
 
         if self.config.explicit:
@@ -302,7 +305,7 @@ class ItemKNNScorer(Component[ItemList], Trainable):
             # mean-center the rating array
             assert self.item_means is not None
             ri_vals[ri_mask] -= self.item_means[ri_nums[ri_mask]]
-            ri_vals = pa.array(ri_vals, mask=~ri_mask)
+            ri_vals = pa.array(ri_vals, mask=~ri_mask, type=pa.float32())
 
             scores, counts = _accel.knn.score_explicit(
                 self.sim_matrix,
