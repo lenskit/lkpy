@@ -12,8 +12,8 @@ rough corners polished off the interfaces, and hopefully fewer bugs.
 
 .. _2026.6.0:
 
-2026.6.0 (in progress)
-~~~~~~~~~~~~~~~~~~~~~~
+2026.6.0
+~~~~~~~~
 
 Sixth feature release in 2026, with more feature updates and bug fixes.  A full list of
 fixed issues and merged PRs is on `milestone 2026.6`_.
