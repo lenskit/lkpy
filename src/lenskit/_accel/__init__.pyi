@@ -9,7 +9,7 @@ import pyarrow as pa
 from lenskit.data.types import NPMatrix, NPVector
 from lenskit.funksvd import FunkSVDTrainingData, FunkSVDTrainingParams
 
-from . import als, data, knn, slim
+from . import als, data, knn
 
 __all__ = [
     "FunkSVDTrainer",
@@ -17,7 +17,6 @@ __all__ = [
     "data",
     "init_accel_pool",
     "knn",
-    "slim",
     "thread_count",
 ]
 
