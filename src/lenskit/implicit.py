@@ -9,14 +9,14 @@ Bridges to recommendation models from :mod:`implicit`.
 """
 
 import logging
-from typing import override
+from typing import Any, override
 
 import numpy as np
 from implicit.als import AlternatingLeastSquares
 from implicit.bpr import BayesianPersonalizedRanking
 from implicit.recommender_base import RecommenderBase
 from numpy.typing import NDArray
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel
 from scipy.sparse import csr_matrix
 
 from lenskit.data import Dataset, ItemList, QueryInput, RecQuery, Vocabulary
@@ -34,7 +34,7 @@ __all__ = [
 
 
 class ImplicitConfig(BaseModel, extra="allow"):
-    __pydantic_extra__: dict[str, JsonValue]
+    pass
 
 
 class ImplicitALSConfig(ImplicitConfig, extra="allow"):
@@ -50,7 +50,10 @@ class BaseRec(Component[ItemList], Trainable):
     """
 
     config: ImplicitConfig
-    weight: float = 1.0
+
+    @property
+    def weight(self) -> float:
+        return 1.0
 
     matrix: csr_matrix
     """
@@ -76,7 +79,7 @@ class BaseRec(Component[ItemList], Trainable):
         matrix = data.interaction_matrix(format="scipy", layout="csr", legacy=True)
         uir = matrix * self.weight
 
-        delegate = self._construct()
+        delegate: Any = self._construct()
         _logger.info("training %s on %s matrix (%d nnz)", delegate, uir.shape, uir.nnz)
 
         delegate.fit(uir)
@@ -137,7 +140,7 @@ class ALS(BaseRec):
         Caller
     """
 
-    config: ImplicitALSConfig
+    config: ImplicitALSConfig  # ty: ignore[incompatible-mutable-override]
 
     @property
     def weight(self):
