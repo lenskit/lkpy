@@ -1216,6 +1216,9 @@ class DatasetBuilder:
     def build(self) -> Dataset:
         """
         Build the dataset.
+
+        Returns:
+            The constructed dataset.
         """
         return Dataset(self.build_container())
 
