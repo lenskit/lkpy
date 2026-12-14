@@ -4,11 +4,13 @@
 # Licensed under the MIT license, see LICENSE.md for details.
 # SPDX-License-Identifier: MIT
 
+import warnings
 from typing import override
 
 import numpy as np
 
 from lenskit.data import ItemList
+from lenskit.diagnostics import DataWarning, lenskit_source_prefix
 
 from ._base import ListMetric, RankingMetricBase
 from ._weighting import GeometricRankWeight, RankWeight
@@ -140,18 +142,27 @@ class RBP(ListMetric, RankingMetricBase):
         if self.weight_field is not None:
             # use custom weights from field
             weights = recs.field(self.weight_field)
+            if weights is None:
+                warnings.warn(
+                    f"no weight field '{self.weight_field}' in recommendations",
+                    DataWarning,
+                    skip_file_prefixes=lenskit_source_prefix("metrics"),
+                )
+                return np.nan
+
             normalization = np.sum(weights).item()
 
         else:
             ranks = recs.ranks()
             assert ranks is not None
+            assert self.weight is not None
 
             weights = self.weight.weight(ranks)
 
             # figure out normalization
             wmax = self.weight.series_sum()
             if self.normalize:
-                # normalize by max achieveable RBP
+                # normalize by max achievable RBP
                 normalization = np.sum(weights[: min(nrel, k)]).item()
             elif wmax is not None:
                 # normalization defined by metric

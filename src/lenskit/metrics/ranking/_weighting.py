@@ -30,14 +30,14 @@ class RankWeight(ABC):
     """
 
     @abstractmethod
-    def weight(self, ranks: NPVector[np.int32]) -> NPVector[np.float64]:
+    def weight(self, ranks: NPVector[np.integer]) -> NPVector[np.float64]:
         """
         Compute the discount for the specified ranks.
 
         Ranks must start with 1.
         """
 
-    def log_weight(self, ranks: NPVector[np.int32]) -> NPVector[np.float64]:
+    def log_weight(self, ranks: NPVector[np.integer]) -> NPVector[np.float64]:
         """
         Compute the (natural) log of the discount for the specified ranks.
 

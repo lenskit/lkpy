@@ -16,7 +16,7 @@ from ._base import ListMetric, RankingMetricBase
 from ._weighting import GeometricRankWeight, RankWeight
 
 
-def entropy(items: ItemList, categories: np.ndarray | sps.spmatrix) -> float:
+def entropy(items: ItemList, categories: np.ndarray | sps.csr_array) -> float:
     """
     Compute Shannon entropy over categorical distributions.
 
@@ -34,7 +34,7 @@ def entropy(items: ItemList, categories: np.ndarray | sps.spmatrix) -> float:
 
 
 def rank_biased_entropy(
-    items: ItemList, categories: np.ndarray | sps.spmatrix, *, weight: RankWeight | None = None
+    items: ItemList, categories: np.ndarray | sps.csr_array, *, weight: RankWeight | None = None
 ) -> float:
     """
     Compute rank-biased Shannon entropy over categorical distributions.
@@ -59,7 +59,7 @@ def rank_biased_entropy(
 
 
 def matrix_column_entropy(
-    matrix: np.ndarray | sps.spmatrix, weights: np.ndarray | None = None
+    matrix: np.ndarray | sps.csr_array, weights: np.ndarray | None = None
 ) -> float:
     """
     Compute Shannon entropy from a matrix of items * categories.
