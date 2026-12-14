@@ -26,7 +26,7 @@ class ListLength(ListMetric):
         Caller
     """
 
-    label = "N"  # type: ignore
+    label = "N"
 
     def measure_list(self, recs: ItemList, test: ItemList) -> float:
         return len(recs)
@@ -40,7 +40,7 @@ class TestItemCount(ListMetric):
         Caller
     """
 
-    label = "TestItemCount"  # type: ignore
+    label = "TestItemCount"
 
     def measure_list(self, recs: ItemList, test: ItemList) -> float:
         return len(test)
@@ -69,7 +69,7 @@ class UniqueItemAccumulator(Accumulator):
 
     @override
     def add(self, value: IDSequence) -> None:
-        self._ids.update(value)
+        self._ids.update(value)  # ty: ignore[invalid-argument-type]
 
     @override
     def accumulate(self) -> int:
