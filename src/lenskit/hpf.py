@@ -13,7 +13,7 @@ from typing import override
 
 import hpfrec
 import numpy as np
-from pydantic import AliasChoices, BaseModel, Field, JsonValue
+from pydantic import AliasChoices, BaseModel, Field
 
 from lenskit.data import Dataset, ItemList, QueryInput, RecQuery, Vocabulary
 from lenskit.pipeline import Component
@@ -31,7 +31,6 @@ class HPFConfig(BaseModel, extra="allow"):
     arguments.
     """
 
-    __pydantic_extra__: dict[str, JsonValue]
     count_attribute: str | None = "count"
     """
     The attribute from which to get user-item interaction counts.  If ``None``,
@@ -85,9 +84,10 @@ class HPFScorer(Component[ItemList], Trainable):
         interacts = data.interactions().matrix()
         matrix = interacts.scipy(self.config.count_attribute, layout="coo")
 
+        assert self.config.__pydantic_extra__ is not None
         hpf = hpfrec.HPF(
             self.config.embedding_size, reindex=False, **self.config.__pydantic_extra__
-        )  # type: ignore
+        )
 
         _logger.info("fitting HPF model with %d features", self.config.embedding_size)
         hpf.fit(matrix)
