@@ -137,7 +137,7 @@ def split_temporal_fraction(
     """
     df = data.interaction_table(format="pandas")
     point = df["timestamp"].quantile(1 - test_fraction)
-    return split_global_time(data, point, filter_test_users=filter_test_users)
+    return split_global_time(data, point, filter_test_users=filter_test_users)  # ty: ignore[no-matching-overload]
 
 
 def _make_time(t: float | str | dt.datetime) -> dt.datetime:
