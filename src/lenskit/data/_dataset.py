@@ -360,9 +360,28 @@ class Dataset:
         self,
         *,
         format: Literal["scipy"],
+        layout: Literal["coo"],
+        field: str | None = None,
+        legacy: Literal[True],
+    ) -> sps.coo_matrix: ...
+    @overload
+    def interaction_matrix(
+        self,
+        *,
+        format: Literal["scipy"],
         layout: Literal["csr"] = "csr",
         field: str | None = None,
+        legacy: Literal[False] = False,
     ) -> sps.csr_array: ...
+    @overload
+    def interaction_matrix(
+        self,
+        *,
+        format: Literal["scipy"],
+        layout: Literal["csr"] = "csr",
+        field: str | None = None,
+        legacy: Literal[True],
+    ) -> sps.csr_matrix: ...
     @overload
     def interaction_matrix(
         self,
