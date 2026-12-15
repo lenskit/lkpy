@@ -9,7 +9,7 @@ LensKit ranking (and list) metrics.
 """
 
 from ._base import RankingMetricBase
-from ._dcg import DCG, NDCG
+from ._dcg import DCG, NDCG, SignedNDCG
 from ._entropy import Entropy, RankBiasedEntropy
 from ._gini import ExposureGini, ListGini
 from ._hit import Hit
@@ -54,6 +54,7 @@ __all__ = [
     "RankingMetricBase",
     "Recall",
     "RecipRank",
+    "SignedNDCG",
     "UniformPropensity",
     "estimate_power_law_gamma",
     "log_rank_biased_precision",

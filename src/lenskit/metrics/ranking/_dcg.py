@@ -53,11 +53,12 @@ class NDCG(ListMetric, RankingMetricBase):
         \end{align*}
 
     .. note::
-        By default, negative gains are clipped to zero before computing NDCG.
+        Negative gains are clipped to zero before computing NDCG.
         This keeps the metric bounded between 0 and 1 and prevents cases where
         negative gains can lead to misleading positive scores due to
-        cancellation effects.  Set ``clip_negative=False`` to let negative
-        gains count against the list instead.
+        cancellation effects.  To let explicitly negative feedback count
+        against a list, as in sign-aware evaluation :cite:p:`SignAwareEval`,
+        use :class:`~lenskit.metrics.SignedNDCG` instead of configuring this class.
 
     Args:
         n:
@@ -74,18 +75,6 @@ class NDCG(ListMetric, RankingMetricBase):
             default), all items present in the test data have a gain of 1.  If
             set to a string, it is the name of a field (e.g. ``'rating'``).  In
             all cases, items not present in the truth data have a gain of 0.
-        clip_negative:
-            Whether to clip negative gains to zero (the default).  If ``False``,
-            recommended items with negative gains subtract their weighted gain
-            from the DCG, while the ideal DCG is still computed from the
-            positive gains only.  With a gain field that is 1 for positive
-            items, :math:`-\gamma` for negative items, and 0 otherwise, this
-            computes Signed NDCG from `Sign-aware Recommendation Needs
-            Sign-aware Evaluation <https://arxiv.org/abs/2609.33346>`_, which
-            equals binary NDCG when there are no negative items.  Values can
-            then be negative and are not bounded below by -1; the lower bound
-            depends on the list length, so report these values with an
-            explicit ``n``.  Only used when ``gain`` is set.
 
     Stability:
         Caller
@@ -104,7 +93,7 @@ class NDCG(ListMetric, RankingMetricBase):
         weight: RankWeight = LogRankWeight(),
         discount: Discount | None = None,
         gain: str | None = None,
-        clip_negative: bool = True,
+        _clip_negative: bool = True,
     ):
         super().__init__(n, k=k)
         self.weight = weight
@@ -112,7 +101,7 @@ class NDCG(ListMetric, RankingMetricBase):
         if discount is not None:
             self.weight = DiscountWeight(discount)
         self.gain = gain
-        self.clip_negative = clip_negative
+        self.clip_negative = _clip_negative
 
     @property
     def label(self):
@@ -160,6 +149,61 @@ class NDCG(ListMetric, RankingMetricBase):
             ideal = fixed_dcg(n, self.weight)
 
         return realized / ideal
+
+
+class SignedNDCG(NDCG):
+    r"""
+    Compute the signed normalized discounted cumulative gain
+    :cite:p:`SignAwareEval`.
+
+    Signed NDCG distinguishes recommended items the user explicitly disliked
+    from items with no feedback.  It uses the gain field of the test data
+    without clipping negative values: recommended items with negative gains
+    subtract their weighted gain from the DCG, while the ideal DCG is computed
+    from the positive gains only.  With a gain field that is 1 for positive
+    items, :math:`-\gamma` for negative items, and 0 otherwise, this is the
+    Signed NDCG of :cite:t:`SignAwareEval`, and it equals binary :class:`~lenskit.metrics.NDCG`
+    when there are no negative items.
+
+    Values can be negative and are not bounded below by -1; the lower bound
+    depends on the list length, so these values should be reported with an
+    explicit ``n``.  The discount of :cite:t:`SignAwareEval` corresponds to
+    ``weight=LogRankWeight(offset=1)``.
+
+    Args:
+        n:
+            The maximum recommendation list length to consider (longer lists are
+            truncated).
+        gain:
+            The field on the test data containing signed gain values (e.g. 1
+            for positive items and a negative value for negative items).
+        weight:
+            The rank weighting to use.
+        discount:
+            The discount function to use.  It is deprecated in favor of the
+            ``weight`` option.
+
+    Stability:
+        Experimental
+    """
+
+    def __init__(
+        self,
+        n: int | None = None,
+        *,
+        gain: str,
+        k: int | None = None,
+        weight: RankWeight = LogRankWeight(),
+        discount: Discount | None = None,
+    ):
+        super().__init__(n, k=k, weight=weight, discount=discount, gain=gain, _clip_negative=False)
+
+    @property
+    def label(self):
+        if self.n is not None:
+            return f"SignedNDCG@{self.n}"
+        else:
+            return "SignedNDCG"
 
 
 class DCG(ListMetric, RankingMetricBase):

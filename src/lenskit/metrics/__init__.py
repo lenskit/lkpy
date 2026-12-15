@@ -42,6 +42,7 @@ from .ranking import (
     RankWeight,
     Recall,
     RecipRank,
+    SignedNDCG,
     UniformPropensity,
     estimate_power_law_gamma,
 )
@@ -82,6 +83,7 @@ __all__ = [
     "RunAnalysis",
     "RunAnalysisResult",
     "RunMetrics",
+    "SignedNDCG",
     "TestItemCount",
     "UniformPropensity",
     "UniqueItemCount",
