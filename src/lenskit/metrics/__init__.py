@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from lenskit.data import ItemList
 
-from ._base import ListMetric, Metric, MetricFunction, MetricResult, MetricVal
+from ._base import ListMetric, Metric, MetricFunction, MetricResult, MetricVal, OptDirection
 from ._collect import MeasurementCollector, RunMetrics
 from ._quick import quick_measure_model
 from .basic import ListLength, TestItemCount, UniqueItemCount
@@ -71,6 +71,7 @@ __all__ = [
     "MetricFunction",
     "MetricResult",
     "MetricVal",
+    "OptDirection",
     "PopularityPropensity",
     "Precision",
     "PropensityModel",

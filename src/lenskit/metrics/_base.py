@@ -7,7 +7,7 @@
 # pyright: strict
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import Any, ClassVar, Protocol, override
+from typing import Any, ClassVar, Literal, Protocol, override
 
 from lenskit.data import ItemList
 from lenskit.data.accum import (
@@ -24,6 +24,11 @@ A single metric value.
 type MetricResult = MetricVal | Mapping[str, MetricVal]
 """
 Results of a metric, either a single value or a dictionary of values.
+"""
+
+type OptDirection = Literal["min", "max"]
+"""
+The direction of the “best” value when optimizing a metric.
 """
 
 
