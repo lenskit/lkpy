@@ -110,7 +110,7 @@ class Metric[L, S: MetricResult](ABC, AccumulatorFactory[L, S]):
     @abstractmethod
     def create_accumulator(self) -> Accumulator[L, S]:  # pragma: no cover
         """
-        Creaet an accumulator to aggregate per-list measurements into summary
+        Create an accumulator to aggregate per-list measurements into summary
         metrics.
 
         Each result from :meth:`measure_list` is passed to

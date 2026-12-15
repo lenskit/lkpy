@@ -119,7 +119,7 @@ class RMSE(PredictMetric):
         \sum_{r_{ui} \in R} \left(r_{ui} - s(i|u)\right)^2
 
     This metric does not do any fallbacks; if you want to compute RMSE with
-    fallback predictions (e.g. usign a bias model when a collaborative filter
+    fallback predictions (e.g. using a bias model when a collaborative filter
     cannot predict), generate predictions with
     :class:`~lenskit.basic.FallbackScorer`.
 
@@ -152,7 +152,7 @@ class MAE(PredictMetric):
         \sum_{r_{ui} \in R} \left|r_{ui} - s(i|u)\right|
 
     This metric does not do any fallbacks; if you want to compute MAE with
-    fallback predictions (e.g. usign a bias model when a collaborative filter
+    fallback predictions (e.g. using a bias model when a collaborative filter
     cannot predict), generate predictions with
     :class:`~lenskit.basic.FallbackScorer`.
 

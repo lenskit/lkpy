@@ -35,7 +35,7 @@ class NDCG(ListMetric, RankingMetricBase):
     r"""
     Compute the normalized discounted cumulative gain :cite:p:`ndcg`.
 
-    Discounted cumultative gain is computed as:
+    Discounted cumulative gain is computed as:
 
     .. math::
         \begin{align*}
@@ -149,7 +149,7 @@ class DCG(ListMetric, RankingMetricBase):
     r"""
     Compute the _unnormalized_ discounted cumulative gain :cite:p:`ndcg`.
 
-    Discounted cumultative gain is computed as:
+    Discounted cumulative gain is computed as:
 
     .. math::
         \begin{align*}
