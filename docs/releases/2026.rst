@@ -10,6 +10,19 @@ There are no new major paradigm shifts, though — pipelines, datasets, and
 components work as they do in the 2025 series, but with more features, some
 rough corners polished off the interfaces, and hopefully fewer bugs.
 
+.. _2026.7.0:
+
+2026.7.0 (in progress)
+~~~~~~~~~~~~~~~~~~~~~~
+
+Seventh feature release in 2026, with more feature updates and bug fixes.
+
+.. note::
+
+    This work may be deferred to 2027.1.
+
+- Add :attr:`lenskit.metrics.Metric.OPT_DIRECTION` to allow metrics to specify their optimization directions (:issue:`1268`, :pr:`1291`).
+
 .. _2026.6.0:
 
 2026.6.0
