@@ -1225,6 +1225,9 @@ class DatasetBuilder:
     def build_container(self) -> DataContainer:
         """
         Build a data container (backing store for a dataset).
+
+        Returns:
+            The constructed data container.
         """
         log = _log.bind(name=self.name)
         log.debug("assembling data container")
