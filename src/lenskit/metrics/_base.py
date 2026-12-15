@@ -73,6 +73,13 @@ class Metric[L, S: MetricResult](ABC, AccumulatorFactory[L, S]):
     the missing value is theoretically infinite).
     """
 
+    OPT_DIRECTION: ClassVar[OptDirection | None] = None
+    """
+    The default optimization direction for this metric.
+
+    Metrics with no specific good or bad value should have a direction of ``None``.
+    """
+
     @property
     def label(self) -> str:
         """

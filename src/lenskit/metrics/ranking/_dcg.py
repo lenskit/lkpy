@@ -8,7 +8,7 @@
 import os
 import warnings
 from collections.abc import Callable
-from typing import override
+from typing import Final, override
 
 import numpy as np
 from numpy.typing import NDArray
@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 from lenskit.data import ItemList
 from lenskit.diagnostics import DataWarning
 
+from .._base import OptDirection
 from ._base import ListMetric, RankingMetricBase
 from ._weighting import LogRankWeight, RankWeight
 
@@ -76,6 +77,8 @@ class NDCG(ListMetric, RankingMetricBase):
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     weight: RankWeight
     discount: Discount | None
@@ -179,6 +182,8 @@ class DCG(ListMetric, RankingMetricBase):
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     weight: RankWeight
     discount: Discount | None

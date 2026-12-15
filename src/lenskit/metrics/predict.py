@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from math import sqrt
-from typing import Literal, cast, override
+from typing import Final, Literal, cast, override
 
 import numpy as np
 import pandas as pd
@@ -24,6 +24,7 @@ from lenskit.data import ItemList
 from lenskit.data._adapt import ITEM_COMPAT_COLUMN, normalize_columns
 from lenskit.data.accum import ValueStatAccumulator
 from lenskit.data.types import AliasedColumn
+from lenskit.metrics import OptDirection
 
 from ._base import Metric
 
@@ -127,6 +128,8 @@ class RMSE(PredictMetric):
         Caller
     """
 
+    OPT_DIRECTION: Final[OptDirection] = "min"
+
     @override
     def measure_list(
         self, predictions: ItemList, test: ItemList | None = None, /
@@ -159,6 +162,8 @@ class MAE(PredictMetric):
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "min"
 
     @override
     def measure_list(

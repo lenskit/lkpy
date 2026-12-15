@@ -5,13 +5,14 @@
 # SPDX-License-Identifier: MIT
 
 import warnings
-from typing import override
+from typing import Final, override
 
 import numpy as np
 
 from lenskit.data import ItemList
 from lenskit.diagnostics import DataWarning, lenskit_source_prefix
 
+from .._base import OptDirection
 from ._base import ListMetric, RankingMetricBase
 from ._weighting import GeometricRankWeight, RankWeight
 
@@ -97,6 +98,8 @@ class RBP(ListMetric, RankingMetricBase):
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     weight: RankWeight | None
     patience: float

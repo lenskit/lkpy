@@ -4,12 +4,13 @@
 # Licensed under the MIT license, see LICENSE.md for details.
 # SPDX-License-Identifier: MIT
 
-from typing import override
+from typing import Final, override
 
 import numpy as np
 
 from lenskit.data import ItemList
 
+from .._base import OptDirection
 from ._base import ListMetric, RankingMetricBase
 
 
@@ -26,6 +27,8 @@ class Precision(ListMetric, RankingMetricBase):
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     @property
     def label(self):
@@ -52,6 +55,8 @@ class Recall(ListMetric, RankingMetricBase):
     .. math::
         \frac{|L \cap I_u^{\mathrm{test}}|}{\operatorname{min}\{|I_u^{\mathrm{test}}|, k\}}
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     @property
     def label(self):

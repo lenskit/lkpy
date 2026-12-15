@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import math
-from typing import override
+from typing import Final, override
 
 import numpy as np
 from scipy.special import logsumexp
@@ -15,6 +15,7 @@ from scipy.special import logsumexp
 from lenskit.data import ItemList
 from lenskit.data.accum import ValueStatAccumulator
 
+from .._base import OptDirection
 from ._base import RankingMetricBase
 from ._weighting import GeometricRankWeight
 
@@ -122,6 +123,8 @@ class LogRBP(RankingMetricBase):
     Stability:
         Experimental
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     weight: GeometricRankWeight
     patience: float
