@@ -109,7 +109,7 @@ class TimeBoundedPopScore(PopScorer):
             Time-bounded item popularity scores.
     """
 
-    config: TimeBoundedPopConfig
+    config: TimeBoundedPopConfig  # ty: ignore[incompatible-mutable-override]
 
     @override
     def train(self, data: Dataset, options: TrainingOptions = TrainingOptions()):

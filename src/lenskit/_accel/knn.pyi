@@ -35,3 +35,19 @@ def train_slim(
     max_iters: int,
     max_nbrs: int | None,
 ) -> AccelTask[Sequence[SparseRowArray]]: ...
+def user_score_items_explicit(
+    tgt_items: pa.Int32Array,
+    nbr_rows: pa.Int32Array,
+    nbr_sims: pa.FloatArray,
+    ratings: SparseRowArray,
+    max_nbrs: int,
+    min_nbrs: int,
+) -> pa.FloatArray: ...
+def user_score_items_implicit(
+    tgt_items: pa.Int32Array,
+    nbr_rows: pa.Int32Array,
+    nbr_sims: pa.FloatArray,
+    ratings: SparseRowArray,
+    max_nbrs: int,
+    min_nbrs: int,
+) -> pa.FloatArray: ...

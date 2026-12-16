@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import Final, override
 
 import numpy as np
 from numpy.typing import NDArray
@@ -15,6 +15,7 @@ from lenskit.data import Dataset, ItemList, Vocabulary
 from lenskit.logging import get_logger
 from lenskit.stats import gini
 
+from .._base import OptDirection
 from ._base import RankingMetricBase
 from ._weighting import GeometricRankWeight, RankWeight
 
@@ -31,6 +32,8 @@ class GiniBase(RankingMetricBase):
         items:
             The item vocabulary or a dataset from which to extract the items.
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "min"
 
     item_vocab: Vocabulary
 

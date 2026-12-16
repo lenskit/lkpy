@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 import scipy.sparse as sps
 from scipy.sparse import csr_array
@@ -15,7 +17,7 @@ from lenskit.data import Dataset, ItemList, Vocabulary
 from ._base import ListMetric, RankingMetricBase
 
 
-def intra_list_similarity(items: ItemList, vectors: np.ndarray | sps.spmatrix) -> float:
+def intra_list_similarity(items: ItemList, vectors: np.ndarray | sps.csr_array) -> float:
     """
     Compute intra-list similarity between item vectors.
 
@@ -37,6 +39,8 @@ def intra_list_similarity(items: ItemList, vectors: np.ndarray | sps.spmatrix) -
         return 1.0
 
     if sps.issparse(vectors):
+        # sps.issparse stubs aren't smart enough here
+        vectors = cast(sps.csr_array, vectors)
         similarity_matrix = np.array((vectors @ vectors.T).toarray())
     else:
         similarity_matrix = np.array(vectors @ vectors.T)

@@ -214,7 +214,7 @@ class MeasurementCollector:
 
         return df
 
-    def summary_metrics(self) -> dict[str, float]:
+    def summary_metrics(self) -> dict[str, MetricVal]:
         """
         Compute summary statistics by calling each metric's summarize() method.
 

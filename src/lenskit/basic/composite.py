@@ -40,5 +40,5 @@ class FallbackScorer(Component[ItemList]):
         if bs is None:
             return primary
 
-        s[missing] = bs.reindex(primary.ids()[missing]).values
+        s[missing] = bs.reindex(primary.ids()[missing]).values  # ty: ignore[invalid-assignment]
         return ItemList(primary, scores=s)

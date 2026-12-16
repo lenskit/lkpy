@@ -4,12 +4,13 @@
 # Licensed under the MIT license, see LICENSE.md for details.
 # SPDX-License-Identifier: MIT
 
-from typing import override
+from typing import Final, override
 
 import numpy as np
 
 from lenskit.data import ItemList
 
+from .._base import OptDirection
 from ._base import ListMetric, RankingMetricBase
 
 
@@ -28,6 +29,8 @@ class RecipRank(ListMetric, RankingMetricBase):
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     @property
     def label(self):

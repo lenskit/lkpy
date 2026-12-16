@@ -108,7 +108,7 @@ class BiasModel:
             damping = {"user": damping[0], "item": damping[1]}
         _logger.info("building bias model for %d ratings", data.interaction_count)
         ratings = data.interaction_matrix(format="scipy", layout="coo", field="rating")
-        nrows, ncols = ratings.shape  # type: ignore
+        nrows, ncols = ratings.shape
 
         g_bias = float(np.mean(ratings.data))
         _logger.info("global mean: %.3f", g_bias)
@@ -284,7 +284,7 @@ class BiasConfig(BaseModel, extra="forbid"):
         set[Literal["user", "item"]], PlainSerializer(lambda s: sorted(s), return_type=list[str])
     ] = {"user", "item"}
     """
-    The entities to compute biases for, in addition to global bais.  Defaults to
+    The entities to compute biases for, in addition to global bias.  Defaults to
     users and items.
     """
     damping: NonNegativeFloat | dict[Literal["user", "item"], NonNegativeFloat] = 0.0

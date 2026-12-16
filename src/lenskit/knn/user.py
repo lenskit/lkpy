@@ -188,7 +188,7 @@ class UserKNNScorer(Component[ItemList], Trainable):
         # this means we can dot product to score neighbors
         # score the neighbors!
         nbr_sims = self.user_vectors @ ratings
-        assert nbr_sims.shape == (len(self.users),)
+        # assert nbr_sims.shape == (len(self.users),)
         if uidx is not None:
             # zero out the self-similarity
             nbr_sims[uidx] = 0

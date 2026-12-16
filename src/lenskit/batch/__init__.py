@@ -73,7 +73,7 @@ def predict(
     runner = BatchPipelineRunner(n_jobs=n_jobs, use_ray=use_ray)
     runner.predict()
     outs = runner.run(pipeline, test)
-    return outs.output("predictions")  # type: ignore
+    return outs.output("predictions")
 
 
 @overload
@@ -116,7 +116,7 @@ def score(
     runner = BatchPipelineRunner(n_jobs=n_jobs, use_ray=use_ray)
     runner.score()
     outs = runner.run(pipeline, test)
-    return outs.output("scores")  # type: ignore
+    return outs.output("scores")
 
 
 @overload
@@ -177,4 +177,4 @@ def recommend(
     runner = BatchPipelineRunner(n_jobs=n_jobs, use_ray=use_ray, profiler=profiler)
     runner.recommend(n=n)
     outs = runner.run(pipeline, queries)
-    return outs.output("recommendations")  # type: ignore
+    return outs.output("recommendations")

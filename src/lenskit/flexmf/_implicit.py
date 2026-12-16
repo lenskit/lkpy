@@ -175,7 +175,7 @@ class FlexMFImplicitScorer(FlexMFScorerBase):
         Experimental
     """
 
-    config: FlexMFImplicitConfig
+    config: FlexMFImplicitConfig  # ty: ignore[incompatible-mutable-override]
 
     @inference_mode
     def __call__(self, query: QueryInput, items: ItemList) -> ItemList:
@@ -347,7 +347,7 @@ class FlexMFImplicitTrainer(FlexMFTrainerBase[FlexMFImplicitScorer, FlexMFImplic
         items = torch.as_tensor(
             batch.data.interactions.sample_negatives(
                 batch.users,
-                weighting=self.config.selected_negative_strategy(),
+                weighting=self.config.selected_negative_strategy(),  # ty: ignore[invalid-argument-type]
                 n=self.config.negative_count,
                 rng=self.rng,
             )

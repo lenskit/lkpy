@@ -228,7 +228,7 @@ class FlexMFModel(nn.Module):
             # we're done
             return score
 
-    def train(self, mode: bool):
+    def train(self, mode: bool = True):
         super().train(mode)
         if self.u_layers is not None:
             self.u_layers = self.u_layers.detach()

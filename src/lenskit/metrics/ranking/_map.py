@@ -4,12 +4,13 @@
 # Licensed under the MIT license, see LICENSE.md for details.
 # SPDX-License-Identifier: MIT
 
-from typing import override
+from typing import Final, override
 
 import numpy as np
 
 from lenskit.data import ItemList
 
+from .._base import OptDirection
 from ._base import ListMetric, RankingMetricBase
 
 
@@ -18,6 +19,8 @@ class AveragePrecision(ListMetric, RankingMetricBase):
     Compute Average Precision (AP) for a single user's recommendations.  This is
     the average of the precision at each relevant item in the ranked list.
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     @property
     def label(self):

@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from math import sqrt
-from typing import Literal, cast, override
+from typing import Final, Literal, cast, override
 
 import numpy as np
 import pandas as pd
@@ -24,6 +24,7 @@ from lenskit.data import ItemList
 from lenskit.data._adapt import ITEM_COMPAT_COLUMN, normalize_columns
 from lenskit.data.accum import ValueStatAccumulator
 from lenskit.data.types import AliasedColumn
+from lenskit.metrics import OptDirection
 
 from ._base import Metric
 
@@ -119,13 +120,15 @@ class RMSE(PredictMetric):
         \sum_{r_{ui} \in R} \left(r_{ui} - s(i|u)\right)^2
 
     This metric does not do any fallbacks; if you want to compute RMSE with
-    fallback predictions (e.g. usign a bias model when a collaborative filter
+    fallback predictions (e.g. using a bias model when a collaborative filter
     cannot predict), generate predictions with
     :class:`~lenskit.basic.FallbackScorer`.
 
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "min"
 
     @override
     def measure_list(
@@ -152,13 +155,15 @@ class MAE(PredictMetric):
         \sum_{r_{ui} \in R} \left|r_{ui} - s(i|u)\right|
 
     This metric does not do any fallbacks; if you want to compute MAE with
-    fallback predictions (e.g. usign a bias model when a collaborative filter
+    fallback predictions (e.g. using a bias model when a collaborative filter
     cannot predict), generate predictions with
     :class:`~lenskit.basic.FallbackScorer`.
 
     Stability:
         Caller
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "min"
 
     @override
     def measure_list(

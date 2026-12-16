@@ -10,13 +10,14 @@ IPS-weighted ranking metrics for missing-not-at-random implicit feedback.
 
 from __future__ import annotations
 
-from typing import override
+from typing import Final, override
 
 import numpy as np
 import pandas as pd
 
 from lenskit.data import ItemList
 
+from .._base import OptDirection
 from ._base import ListMetric, RankingMetricBase
 from ._propensity import PropensityModel
 from ._weighting import GeometricRankWeight, RankWeight
@@ -84,6 +85,8 @@ class IPSRBP(ListMetric, RankingMetricBase):
     Stability:
         Experimental
     """
+
+    OPT_DIRECTION: Final[OptDirection] = "max"
 
     propensity: PropensityModel
     patience: float

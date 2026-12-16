@@ -12,7 +12,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from importlib.metadata import distributions, version
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import click
 import psutil
@@ -333,7 +333,7 @@ class PowerInspector(Inspector):  # pragma: nocover
         else:
             yield "[yellow]No machine configured[/yellow] (see https://lenskit.org/q/power)"
 
-    def _measure_power(self, pqs, key: str, label: str):
+    def _measure_power(self, pqs, key: Literal["system", "gpu", "cpu"], label: str):
         title = f"{label} power"
         if key in pqs:
             pow = measure_power(key, 60, config=self.config)

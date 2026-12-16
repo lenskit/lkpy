@@ -204,11 +204,11 @@ class FAIRReranker(Component[ItemList], Trainable):
         mask_vocab_items = item_numbers >= 0
         is_protected[mask_vocab_items] = self.protected_attributes[item_numbers[mask_vocab_items]]
 
-        p_items = deque(np.nonzero(is_protected)[0])
-        up_items = deque(np.nonzero(np.logical_not(is_protected))[0])
+        p_items: deque[int] = deque(np.nonzero(is_protected)[0])
+        up_items: deque[int] = deque(np.nonzero(np.logical_not(is_protected))[0])
 
         count_prot = 0
-        reranked_indices = []
+        reranked_indices: list[int] = []
         n_config = self.config.n
 
         # check that runtime n = configured n

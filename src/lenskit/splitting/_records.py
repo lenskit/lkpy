@@ -178,7 +178,7 @@ def sample_records(
 def _make_pair(
     data: Dataset,
     df: pd.DataFrame,
-    test_is: np.ndarray[int, np.dtype[np.int32]],
+    test_is: np.ndarray[tuple[int], np.dtype[np.integer]],
     *,
     test_only: bool = False,
 ) -> TTSplit:
@@ -198,7 +198,7 @@ def _make_pair(
 
 def _disjoint_samples(
     n: int, size: int, reps: int, rng: np.random.Generator
-) -> Iterator[np.ndarray[int, np.dtype[np.int32]]]:
+) -> Iterator[np.ndarray[tuple[int], np.dtype[np.int32]]]:
     # shuffle the indices & split into partitions
     xs = np.arange(n, dtype=np.int32)
     rng.shuffle(xs)
@@ -212,6 +212,6 @@ def _disjoint_samples(
 
 def _n_samples(
     n: int, size: int, reps: int, rng: np.random.Generator
-) -> Iterator[np.ndarray[int, np.dtype[np.int32]]]:
+) -> Iterator[np.ndarray[tuple[int], np.dtype[np.int32]]]:
     for i in range(reps):
         yield rng.choice(np.int32(n), size, replace=False)

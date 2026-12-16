@@ -92,7 +92,6 @@ def load_seed(file: Path | os.PathLike[str] | str, key: str = "random.seed") -> 
         key:
             The path within the configuration object to the random seed.
     """
-    data: Any
     file = Path(file)
 
     with file.open("rb") as f:
@@ -118,6 +117,9 @@ def load_seed(file: Path | os.PathLike[str] | str, key: str = "random.seed") -> 
             data = data[part]
         else:
             raise TypeError(f"unsupported data type {type(data)}")
+
+    if not isinstance(data, (str, bytes, int, UUID)):
+        raise TypeError(f"unsupported seed data type {type(data)}")
 
     return make_seed(data)
 
@@ -169,7 +171,7 @@ def init_global_rng(
     if seed_pytorch:
         import torch
 
-        torch.manual_seed(int_seed)  # type: ignore
+        torch.manual_seed(int_seed)
 
 
 @overload
@@ -268,7 +270,7 @@ def make_seed(
             seed.append(_bytes_seed(key.encode("utf8")))
         elif isinstance(key, bytes):
             seed.append(_bytes_seed(key))
-        elif isinstance(key, Sequence):  # type: ignore
+        elif isinstance(key, Sequence):
             seed += key
         else:  # pragma: nocover
             raise TypeError(f"invalid key input: {key}")

@@ -140,7 +140,7 @@ class BatchPipelineRunner:
         self, component: str = "recommender", *, output: str = "recommendations", **extra: Any
     ):
         """
-        Request the batch run to generate recomendations.
+        Request the batch run to generate recommendations.
 
         Args:
             component:
@@ -316,7 +316,7 @@ def run_pipeline(
 ) -> BatchResultRow:
     key: GenericKey
     if isinstance(req.query.query_id, tuple):
-        key = req.query.query_id  # type: ignore
+        key = req.query.query_id
     elif req.query.query_id is not None:
         key = QueryIDKey(req.query.query_id)
     elif req.query.user_id is not None:

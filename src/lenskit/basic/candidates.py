@@ -9,9 +9,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, override
+from typing import Literal, cast, override
 
-from lenskit.data import Dataset, ItemList, QueryInput, RecQuery, Vocabulary
+from lenskit.data import Dataset, ItemList, QueryInput, QueryItemSource, RecQuery, Vocabulary
 from lenskit.pipeline import Component
 from lenskit.training import Trainable, TrainingOptions
 
@@ -24,11 +24,7 @@ class TrainingItemsCandidateConfig:
     Configuration for :class:`TrainingItemsCandidateSelector`.
     """
 
-    exclude: (
-        Literal["query", "all", "history", "session", "context"]
-        | Sequence[Literal["history", "session", "context"]]
-        | None
-    ) = "query"
+    exclude: Literal["query", "all"] | QueryItemSource | Sequence[QueryItemSource] | None = "query"
     """
     Specify the items from the query to exclude from the candidates.
 
@@ -84,7 +80,7 @@ class TrainingItemsCandidateSelector(Component[ItemList], Trainable):
         elif self.config.exclude == "query":
             exclude = query.query_items
         elif isinstance(self.config.exclude, str):
-            exclude = query.combined_items(self.config.exclude)
+            exclude = query.combined_items(cast(QueryItemSource, self.config.exclude))
         elif self.config.exclude is not None:
             exclude = query.combined_items(*self.config.exclude)
 

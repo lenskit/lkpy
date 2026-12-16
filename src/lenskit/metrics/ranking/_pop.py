@@ -74,7 +74,7 @@ class MeanPopRank(ListMetric, RankingMetricBase):
         # positive count. Let's quantile just the positive items, filling in to
         # an array of zeros.
         ranks = np.zeros(len(counts))
-        pos_mask = counts > 0
+        pos_mask = counts > 0  # ty: ignore[unsupported-operator]
         n_pos = np.sum(pos_mask)
 
         pos_ranks = rankdata(counts[pos_mask], method="average")

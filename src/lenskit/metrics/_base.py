@@ -7,7 +7,7 @@
 # pyright: strict
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import Any, ClassVar, Protocol, override
+from typing import Any, ClassVar, Literal, Protocol, override
 
 from lenskit.data import ItemList
 from lenskit.data.accum import (
@@ -24,6 +24,11 @@ A single metric value.
 type MetricResult = MetricVal | Mapping[str, MetricVal]
 """
 Results of a metric, either a single value or a dictionary of values.
+"""
+
+type OptDirection = Literal["min", "max"]
+"""
+The direction of the “best” value when optimizing a metric.
 """
 
 
@@ -68,6 +73,13 @@ class Metric[L, S: MetricResult](ABC, AccumulatorFactory[L, S]):
     the missing value is theoretically infinite).
     """
 
+    OPT_DIRECTION: ClassVar[OptDirection | None] = None
+    """
+    The default optimization direction for this metric.
+
+    Metrics with no specific good or bad value should have a direction of ``None``.
+    """
+
     @property
     def label(self) -> str:
         """
@@ -105,7 +117,7 @@ class Metric[L, S: MetricResult](ABC, AccumulatorFactory[L, S]):
     @abstractmethod
     def create_accumulator(self) -> Accumulator[L, S]:  # pragma: no cover
         """
-        Creaet an accumulator to aggregate per-list measurements into summary
+        Create an accumulator to aggregate per-list measurements into summary
         metrics.
 
         Each result from :meth:`measure_list` is passed to

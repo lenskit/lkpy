@@ -95,8 +95,8 @@ class BiasedSVDScorer(Component[ItemList], Trainable):
         self.factorization = TruncatedSVD(
             self.config.embedding_size, algorithm=self.config.algorithm, n_iter=self.config.n_iter
         )
-        _log.info("[%s] training SVD (k=%d)", timer, self.factorization.n_components)  # type: ignore
-        Xt = self.factorization.fit_transform(r_mat)  # type: ignore
+        _log.info("[%s] training SVD (k=%d)", timer, self.factorization.n_components)
+        Xt = self.factorization.fit_transform(r_mat)
         self.user_components = Xt
         self.users = data.users
         self.items = data.items
