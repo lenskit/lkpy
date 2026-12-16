@@ -107,7 +107,7 @@ def tune(
     if on_error is not None:
         spec.search.error_action = on_error
 
-    # default to RBP before building the tuner, so the tuner checks it
+    # set the RBP default first, since the tuner builds its metric when created
     defaults = lenskit_config().tuning.defaults
     if spec.search.metric is None and (defaults is None or defaults.metric is None):
         _log.info("no metric configured, optimizing RBP")

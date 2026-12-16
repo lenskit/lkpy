@@ -83,7 +83,8 @@ class SearchConfig(BaseModel):
     """
     The metric to optimize.  This is either a metric name (a class in
     :mod:`lenskit.metrics`, a ``module:Class`` path, or ``Name@N`` as shorthand
-    for ``n=N``) or a table with a ``name`` and options for the metric.
+    for ``n=N``) or a table with a ``name`` and options for the metric.  The
+    metric must set :attr:`~lenskit.metrics.Metric.OPT_DIRECTION`.
     """
 
     list_length: int | None = None
