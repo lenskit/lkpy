@@ -23,6 +23,11 @@ Seventh feature release in 2026, with more feature updates and bug fixes.
 
 - Add :attr:`lenskit.metrics.Metric.OPT_DIRECTION` to allow metrics to specify their optimization directions (:issue:`1268`, :pr:`1291`).
 - Add :class:`~lenskit.metrics.SignedNDCG` metric :cite:p:`SignAwareEval` (:pr:`1273` by :user:`goldtan`).
+- Add configurable tuning metrics.  ``search.metric`` can be a metric class name
+  (with ``NDCG@5`` as shorthand for ``n=5``), a ``module:Class`` path, or a table with a
+  ``name`` and metric options, such as ``{ name = "RBP", patience = 0.5 }``.  The tuner
+  now uses the metric's ``OPT_DIRECTION`` to decide whether to minimize or maximize it
+  (:issue:`1255`, :pr:`1287`).
 
 .. _2026.6.0:
 
@@ -50,11 +55,6 @@ fixed issues and merged PRs is on `milestone 2026.6`_.
   (:issue:`1282`).
 - Added :func:`lenskit.data.id_array` function for efficient ID array construction (:pr:`1281`).
 - Added :class:`lenskit.data.IndexedArray` class to replace internal use of Pandas ``Series`` (:pr:`1283`).
-- Added configurable tuning metrics.  ``search.metric`` can be a metric class name
-  (with ``NDCG@5`` as shorthand for ``n=5``), a ``module:Class`` path, or a table with a
-  ``name`` and metric options, such as ``{ name = "RBP", patience = 0.5 }``.  The new
-  ``search.direction`` sets whether to minimize or maximize the metric (:issue:`1255`,
-  :pr:`1287`).
 
 .. _milestone 2026.6: https://github.com/lenskit/lkpy/milestone/32
 
