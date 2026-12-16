@@ -22,6 +22,7 @@ Seventh feature release in 2026, with more feature updates and bug fixes.
     This work may be deferred to 2027.1.
 
 - Add :attr:`lenskit.metrics.Metric.OPT_DIRECTION` to allow metrics to specify their optimization directions (:issue:`1268`, :pr:`1291`).
+- Add :class:`~lenskit.metrics.SignedNDCG` metric :cite:p:`SignAwareEval` (:pr:`1273` by :user:`goldtan`).
 
 .. _2026.6.0:
 
