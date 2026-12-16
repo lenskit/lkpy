@@ -78,6 +78,7 @@ or graded relevance scores).
     lenskit.metrics.IPSRBP
     lenskit.metrics.LogRBP
     lenskit.metrics.NDCG
+    lenskit.metrics.SignedNDCG
     lenskit.metrics.DCG
 
 Unbiased Evaluation

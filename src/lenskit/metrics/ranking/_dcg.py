@@ -57,7 +57,10 @@ class NDCG(ListMetric, RankingMetricBase):
         Negative gains are clipped to zero before computing NDCG.
         This keeps the metric bounded between 0 and 1 and prevents cases where
         negative gains can lead to misleading positive scores due to
-        cancellation effects.
+        cancellation effects.  To let explicitly negative feedback count
+        against a list, as in sign-aware evaluation :cite:p:`SignAwareEval`,
+        use :class:`~lenskit.metrics.SignedNDCG` instead of configuring this class.
+
     Args:
         n:
             The maximum recommendation list length to consider (longer lists are
@@ -83,6 +86,7 @@ class NDCG(ListMetric, RankingMetricBase):
     weight: RankWeight
     discount: Discount | None
     gain: str | None
+    clip_negative: bool
 
     def __init__(
         self,
@@ -92,6 +96,7 @@ class NDCG(ListMetric, RankingMetricBase):
         weight: RankWeight = LogRankWeight(),
         discount: Discount | None = None,
         gain: str | None = None,
+        _clip_negative: bool = True,
     ):
         super().__init__(n, k=k)
         self.weight = weight
@@ -99,6 +104,7 @@ class NDCG(ListMetric, RankingMetricBase):
         if discount is not None:
             self.weight = DiscountWeight(discount)
         self.gain = gain
+        self.clip_negative = _clip_negative
 
     @property
     def label(self):
@@ -116,7 +122,7 @@ class NDCG(ListMetric, RankingMetricBase):
             return np.nan
 
         if self.gain:
-            realized = _graded_dcg(recs, test, self.gain, self.weight)
+            realized = _graded_dcg(recs, test, self.gain, self.weight, clip=self.clip_negative)
 
             gains = test.field(self.gain, "pandas", index="ids")
             if gains is None:
@@ -146,6 +152,61 @@ class NDCG(ListMetric, RankingMetricBase):
             ideal = fixed_dcg(n, self.weight)
 
         return realized / ideal
+
+
+class SignedNDCG(NDCG):
+    r"""
+    Compute the signed normalized discounted cumulative gain
+    :cite:p:`SignAwareEval`.
+
+    Signed NDCG distinguishes recommended items the user explicitly disliked
+    from items with no feedback.  It uses the gain field of the test data
+    without clipping negative values: recommended items with negative gains
+    subtract their weighted gain from the DCG, while the ideal DCG is computed
+    from the positive gains only.  With a gain field that is 1 for positive
+    items, :math:`-\gamma` for negative items, and 0 otherwise, this is the
+    Signed NDCG of :cite:t:`SignAwareEval`, and it equals binary :class:`~lenskit.metrics.NDCG`
+    when there are no negative items.
+
+    Values can be negative and are not bounded below by -1; the lower bound
+    depends on the list length, so these values should be reported with an
+    explicit ``n``.  The discount of :cite:t:`SignAwareEval` corresponds to
+    ``weight=LogRankWeight(offset=1)``.
+
+    Args:
+        n:
+            The maximum recommendation list length to consider (longer lists are
+            truncated).
+        gain:
+            The field on the test data containing signed gain values (e.g. 1
+            for positive items and a negative value for negative items).
+        weight:
+            The rank weighting to use.
+        discount:
+            The discount function to use.  It is deprecated in favor of the
+            ``weight`` option.
+
+    Stability:
+        Experimental
+    """
+
+    def __init__(
+        self,
+        n: int | None = None,
+        *,
+        gain: str,
+        k: int | None = None,
+        weight: RankWeight = LogRankWeight(),
+        discount: Discount | None = None,
+    ):
+        super().__init__(n, k=k, weight=weight, discount=discount, gain=gain, _clip_negative=False)
+
+    @property
+    def label(self):
+        if self.n is not None:
+            return f"SignedNDCG@{self.n}"
+        else:
+            return "SignedNDCG"
 
 
 class DCG(ListMetric, RankingMetricBase):
@@ -227,7 +288,12 @@ class DCG(ListMetric, RankingMetricBase):
 
 
 def _graded_dcg(
-    recs: ItemList, test: ItemList, field: str, weight: RankWeight = LogRankWeight()
+    recs: ItemList,
+    test: ItemList,
+    field: str,
+    weight: RankWeight = LogRankWeight(),
+    *,
+    clip: bool = True,
 ) -> float:
     gains = test.field(field, "pandas", index="ids")
     if gains is None:
@@ -238,7 +304,8 @@ def _graded_dcg(
     if len(gains) == 0:
         return np.nan
 
-    gains = gains.clip(lower=0)
+    if clip:
+        gains = gains.clip(lower=0)
 
     ranks = recs.ranks(format="pandas")
     if ranks is None:
