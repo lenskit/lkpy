@@ -88,6 +88,12 @@ def test_metric_without_mean():
         objective_metric(search_metric("UniqueItemCount"))
 
 
+def test_metric_without_direction():
+    # longer lists are neither better nor worse, so ListLength declares no direction
+    with raises(ValueError, match="optimization direction"):
+        objective_metric(search_metric("ListLength"))
+
+
 def test_label_from_table():
     assert metric_label(search_metric({"name": "NDCG", "n": 5})) == "NDCG@5"
 

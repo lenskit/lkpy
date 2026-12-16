@@ -91,6 +91,32 @@ def test_tuner_metric_label():
     assert tuner.metric == "NDCG@5"
 
 
+def test_tuner_maximizes_rbp():
+    try:
+        from lenskit.tuning import PipelineTuner
+    except ImportError:
+        skip("optuna not available")
+
+    # this spec sets metric = "RBP"
+    spec = TuningSpec.load(Path("pipelines/als-implicit-search.toml"))
+    tuner = PipelineTuner(spec)
+
+    assert tuner.mode == "max"
+
+
+def test_tuner_minimizes_rmse():
+    try:
+        from lenskit.tuning import PipelineTuner
+    except ImportError:
+        skip("optuna not available")
+
+    # this spec sets metric = "RMSE"
+    spec = TuningSpec.load(Path("pipelines/bias-search.toml"))
+    tuner = PipelineTuner(spec)
+
+    assert tuner.mode == "min"
+
+
 def test_tuner_spec_metric_overrides_default_table():
     try:
         from lenskit.tuning import PipelineTuner

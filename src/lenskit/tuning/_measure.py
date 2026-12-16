@@ -113,7 +113,8 @@ def objective_metric(search: SearchConfig) -> Metric | None:
 
     Raises:
         ValueError:
-            If the metric is unknown or its options are invalid.
+            If the metric is unknown, its options are invalid, or it has no
+            optimization direction.
         TypeError:
             If the name is not a metric, or the metric has no per-list mean to
             optimize.
@@ -151,6 +152,8 @@ def objective_metric(search: SearchConfig) -> Metric | None:
     # the tuner needs a mean over lists (LogRBP gives a log mean)
     if not isinstance(metric, ListMetric | PredictMetric | LogRBP):
         raise TypeError(f"metric {name} has no per-list mean to optimize")
+    if metric.OPT_DIRECTION is None:
+        raise ValueError(f"metric {name} has no optimization direction (OPT_DIRECTION)")
 
     return metric
 

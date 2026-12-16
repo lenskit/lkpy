@@ -86,15 +86,6 @@ class SearchConfig(BaseModel):
     for ``n=N``) or a table with a ``name`` and options for the metric.
     """
 
-    direction: Literal["min", "max"] | None = None
-    """
-    Whether to minimize or maximize the metric.  If unset, prediction metrics
-    such as ``RMSE`` are minimized and other metrics are maximized.
-
-    Stability:
-        Experimental
-    """
-
     list_length: int | None = None
     """
     The length of recommendation lists to use.
@@ -140,23 +131,6 @@ class SearchConfig(BaseModel):
     The frequency for saving checkpoints (only supported by Ray).
     """
 
-    def resolved_direction(self) -> Literal["min", "max"]:
-        """
-        Get the metric optimization direction.
-        """
-        if self.direction is not None:
-            return self.direction
-
-        # imported here because the tuning code imports this module
-        from lenskit.metrics.predict import PredictMetric
-        from lenskit.tuning._measure import objective_metric
-
-        # check the metric itself, so paths such as lenskit.metrics:RMSE also work
-        if isinstance(objective_metric(self), PredictMetric):
-            return "min"
-        else:
-            return "max"
-
     def update_max_points(self, n: int | None):
         """
         Limit the search points to a new maximum, if it exceeds the current maximum.
@@ -190,9 +164,6 @@ class SearchConfig(BaseModel):
         theirs = other.model_dump(
             exclude_unset=True, exclude_defaults=True, exclude_computed_fields=True
         )
-        if "metric" in theirs and "direction" not in theirs:
-            # our direction was for our metric, not theirs
-            ours["direction"] = None
         combined = ours | theirs
         return self.model_validate(combined)
 

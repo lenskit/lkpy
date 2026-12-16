@@ -12,7 +12,6 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 import numpy as np
 from pydantic import JsonValue
@@ -20,7 +19,7 @@ from pydantic import JsonValue
 from lenskit.config import TuneSettings, lenskit_config
 from lenskit.data import Dataset, ItemListCollection
 from lenskit.logging import Task, get_logger
-from lenskit.metrics import Metric
+from lenskit.metrics import Metric, OptDirection
 from lenskit.metrics.predict import PredictMetric
 from lenskit.pipeline import PipelineBuilder
 from lenskit.pipeline.config import PipelineConfig
@@ -124,8 +123,15 @@ class BasePipelineTuner(ABC):
         return self.objective.label
 
     @property
-    def mode(self) -> Literal["min", "max"]:
-        return self.spec.search.resolved_direction()
+    def mode(self) -> OptDirection:
+        """
+        The optimization direction of the metric.
+        """
+        if self.objective is None:
+            raise RuntimeError("no metric specified")
+        # objective_metric rejects metrics without a direction
+        assert self.objective.OPT_DIRECTION is not None
+        return self.objective.OPT_DIRECTION
 
     @property
     def pipeline(self) -> PipelineConfig:

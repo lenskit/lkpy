@@ -109,42 +109,6 @@ def test_metric_table_round_trips(options):
     assert copy.metric.options == options
 
 
-def test_direction_minimizes_rmse():
-    assert SearchConfig(metric="RMSE").resolved_direction() == "min"
-
-
-def test_direction_minimizes_rmse_table():
-    search = SearchConfig.model_validate({"metric": {"name": "RMSE"}})
-    assert search.resolved_direction() == "min"
-
-
-def test_direction_minimizes_rmse_path():
-    # the direction comes from the metric class, not from its name
-    assert SearchConfig(metric="lenskit.metrics:RMSE").resolved_direction() == "min"
-
-
-def test_direction_maximizes_rbp():
-    assert SearchConfig(metric="RBP").resolved_direction() == "max"
-
-
-def test_direction_override():
-    search = SearchConfig(metric="RBP", direction="min")
-    assert search.resolved_direction() == "min"
-
-
-def test_merge_new_metric_drops_default_direction():
-    # the defaults minimize RMSE; that must not carry over to the spec's RBP
-    defaults = SearchConfig(metric="RMSE", direction="min")
-    merged = defaults.merge(SearchConfig(metric="RBP"))
-    assert merged.resolved_direction() == "max"
-
-
-def test_merge_keeps_default_direction():
-    defaults = SearchConfig(metric="RBP", direction="min")
-    merged = defaults.merge(SearchConfig(max_points=10))
-    assert merged.resolved_direction() == "min"
-
-
 def test_merge_string_metric_replaces_table():
     defaults = SearchConfig.model_validate({"metric": {"name": "RBP", "patience": 0.5}})
     merged = defaults.merge(SearchConfig(metric="NDCG"))
