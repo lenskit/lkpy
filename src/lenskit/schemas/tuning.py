@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, JsonValue, model_validator
 
 from ._load import load_model_data
 from .pipeline import PipelineConfig
@@ -25,6 +25,35 @@ class IterativeConfig(BaseModel):
     """
     Options for iterative search.
     """
+
+
+class MetricConfig(BaseModel, extra="allow"):
+    """
+    A tuning metric with options.  Keys other than ``name`` are passed to the
+    metric's constructor as keyword arguments.
+
+    Stability:
+        Experimental
+    """
+
+    name: str
+    """
+    The metric name: a class in :mod:`lenskit.metrics` or a ``module:Class`` path.
+    """
+
+    @property
+    def options(self) -> dict[str, JsonValue]:
+        """
+        The keyword arguments for the metric's constructor.
+        """
+        return dict(self.model_extra or {})
+
+    @model_validator(mode="after")
+    def _check_options(self):
+        tables = [key for key, val in self.options.items() if isinstance(val, dict)]
+        if tables:
+            raise ValueError(f"table-valued metric options are not supported: {tables}")
+        return self
 
 
 class SearchConfig(BaseModel):
@@ -50,9 +79,12 @@ class SearchConfig(BaseModel):
     What to do when one of the search trials fails.
     """
 
-    metric: str | None = None
+    metric: str | MetricConfig | None = None
     """
-    The metric to use.
+    The metric to optimize.  This is either a metric name (a class in
+    :mod:`lenskit.metrics`, a ``module:Class`` path, or ``Name@N`` as shorthand
+    for ``n=N``) or a table with a ``name`` and options for the metric.  The
+    metric must set :attr:`~lenskit.metrics.Metric.OPT_DIRECTION`.
     """
 
     list_length: int | None = None
@@ -99,15 +131,6 @@ class SearchConfig(BaseModel):
     """
     The frequency for saving checkpoints (only supported by Ray).
     """
-
-    def resolved_direction(self) -> Literal["min", "max"]:
-        """
-        Get the metric optimization direction.
-        """
-        if self.metric in ("RMSE", "MAE"):
-            return "min"
-        else:
-            return "max"
 
     def update_max_points(self, n: int | None):
         """
