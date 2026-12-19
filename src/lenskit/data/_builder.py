@@ -301,7 +301,7 @@ class DatasetBuilder:
             shape = getattr(source, "shape", None)
             is_vector = isinstance(shape, tuple) and len(shape) == 1
             if not is_vector and not isinstance(source, (pa.Array, pa.ChunkedArray)):
-                source = _table_from_stream(source)
+                source = pa.table(source)
 
         if isinstance(source, pa.Table):
             try:
@@ -319,13 +319,7 @@ class DatasetBuilder:
 
                 col_type = source.column(col_name).type
 
-                if any(
-                    [
-                        pa.types.is_list(col_type),
-                        pa.types.is_large_list(col_type),
-                        pa.types.is_fixed_size_list(col_type),
-                    ]
-                ):
+                if _is_list_type(col_type):
                     self.add_list_attribute(cls, col_name, entity_col, source.column(col_name))
                 else:
                     self.add_scalar_attribute(cls, col_name, entity_col, source.column(col_name))
@@ -343,6 +337,9 @@ class DatasetBuilder:
         ids: pa.Array = (
             source.combine_chunks() if isinstance(source, pa.ChunkedArray) else pa.array(source)
         )
+        if pa.types.is_string_view(ids.type):
+            # FIXME: PyArrow lacks sort, take, and filter kernels on string views
+            ids = ids.cast(pa.string())
 
         # figure out the new schema
         schema = pa.schema({id_name: ids.type})
@@ -354,11 +351,7 @@ class DatasetBuilder:
                 table = table.cast(schema)
         elif pa.types.is_integer(ids.type):
             self.schema.entities[cls].id_type = "int"
-        elif (
-            pa.types.is_string(ids.type)
-            or pa.types.is_large_string(ids.type)
-            or pa.types.is_string_view(ids.type)
-        ):
+        elif pa.types.is_string(ids.type) or pa.types.is_large_string(ids.type):
             self.schema.entities[cls].id_type = "str"
         else:
             raise TypeError(f"invalid ID type {ids.type}")
@@ -367,9 +360,6 @@ class DatasetBuilder:
         id_type: pa.DataType = id_field.type
 
         # de-duplicate and sort the IDs
-        if pa.types.is_string_view(ids.type):
-            # FIXME: string views need to be cast to strings first due to lack of sort kernel
-            ids = ids.cast(pa.string())
         ids = pc.unique(ids).sort()
 
         n = len(ids)
@@ -458,9 +448,7 @@ class DatasetBuilder:
         """
         if isinstance(data, pd.DataFrame):
             table = pa.Table.from_pandas(data, preserve_index=False)
-        elif isinstance(data, ArrowStreamSource):
-            table = _table_from_stream(data)
-        elif isinstance(data, dict):
+        elif isinstance(data, (ArrowStreamSource, dict)):
             table = pa.table(data)  # type: ignore
         else:
             table = data
@@ -522,7 +510,10 @@ class DatasetBuilder:
 
         for col in table.column_names:
             if col not in link_id_cols:
-                new_table = new_table.append_column(col, table.column(col))
+                col_data = table.column(col)
+                if (target_type := _non_view_type(col_data.type)) != col_data.type:
+                    col_data = col_data.cast(target_type)
+                new_table = new_table.append_column(col, col_data)
                 if col not in rc_def.attributes:
                     self._validate_attribute_name(col)
                     rc_def.attributes[col] = ColumnSpec()
@@ -805,8 +796,6 @@ class DatasetBuilder:
         if remove is not None:
             if isinstance(remove, pd.DataFrame):
                 remove = pa.Table.from_pandas(remove, preserve_index=False)
-            elif isinstance(remove, ArrowStreamSource):
-                remove = _table_from_stream(remove)
             else:
                 remove = pa.table(remove)  # type: ignore
             assert isinstance(remove, pa.Table)
@@ -818,9 +807,7 @@ class DatasetBuilder:
                     etbl = self._tables[ent]
                     assert etbl is not None
                     col = remove.column(cname)
-                    id_col = etbl.column(cname)
-                    nums = pc.index_in(col, id_col)
-                    rtbl_cols[num_col] = nums
+                    rtbl_cols[num_col] = self._resolve_entity_ids(ent, col, etbl)
                 elif cname.endswith("_num"):
                     rtbl_cols[cname] = remove.column(cname)
                 else:  # pragma: nocover
@@ -955,7 +942,7 @@ class DatasetBuilder:
             if not isinstance(entities, (pd.Series, pd.DataFrame)) and isinstance(
                 entities, ArrowStreamSource
             ):
-                entities = _table_from_stream(entities)
+                entities = pa.table(entities)
             if isinstance(entities, pd.Series):
                 # it is a series, use the index
                 values = entities.values
@@ -980,9 +967,11 @@ class DatasetBuilder:
         if n_bad := nums.null_count:  # pragma: nocover
             raise DataError(f"{n_bad} unknown entity IDs")
 
-        val_array = values if isinstance(values, pa.ChunkedArray) else pa.array(values)
-        if isinstance(val_array, pa.ChunkedArray):
-            val_array = val_array.combine_chunks()
+        val_array = (
+            values.combine_chunks() if isinstance(values, pa.ChunkedArray) else pa.array(values)
+        )
+        if (target_type := _non_view_type(val_array.type)) != val_array.type:
+            val_array = val_array.cast(target_type)
         nums_np = nums.to_numpy()
         vals_np = np.full(e_tbl.num_rows, None, dtype=object)
         vals_np[nums_np] = val_array.to_numpy(zero_copy_only=False)
@@ -1053,7 +1042,7 @@ class DatasetBuilder:
             if not isinstance(entities, (pd.Series, pd.DataFrame)) and isinstance(
                 entities, ArrowStreamSource
             ):
-                entities = _table_from_stream(entities)
+                entities = pa.table(entities)
             if isinstance(entities, pd.Series):
                 # it is a series, use the index
                 values = entities.values
@@ -1075,11 +1064,15 @@ class DatasetBuilder:
         if n_bad := nums.null_count:  # pragma: nocover
             raise DataError(f"{n_bad} unknown entity IDs")
 
-        val_array = values if isinstance(values, pa.ChunkedArray) else pa.array(values)
-        if isinstance(val_array, pa.ChunkedArray):
-            val_array = val_array.combine_chunks()
-        if not pa.types.is_list(val_array.type):
+        val_array = (
+            values.combine_chunks() if isinstance(values, pa.ChunkedArray) else pa.array(values)
+        )
+        if not _is_list_type(val_array.type):
             raise TypeError("attribute data did not resolve to list")
+        value_field = val_array.type.value_field
+        target_list_type = pa.list_(value_field.with_type(_non_view_type(value_field.type)))
+        if val_array.type != target_list_type:
+            val_array = val_array.cast(target_list_type)
 
         assert isinstance(val_array, pa.ListArray)
 
@@ -1353,29 +1346,20 @@ def _expand_and_align_list_array(
     return pa.ListArray.from_arrays(offsets, lists.values, mask=mask)
 
 
-def _table_from_stream(source: ArrowStreamSource) -> pa.Table:
-    """Import a table using the types supported by the dataset's stored arrays."""
-    table = pa.table(source)
-    schema = pa.schema(
-        [field.with_type(_stream_storage_type(field.type)) for field in table.schema],
-        metadata=table.schema.metadata,
-    )
-    return table.cast(schema) if schema != table.schema else table
-
-
-def _stream_storage_type(dtype: pa.DataType) -> pa.DataType:
-    # Polars exports view strings and large/fixed-size lists through its stream.
-    # Dataset IDs accept string/large_string, and list attributes use ListArray.
-    if pa.types.is_string_view(dtype):
-        return pa.large_string()
-    if pa.types.is_binary_view(dtype):
-        return pa.large_binary()
-    if (
-        pa.types.is_large_list(dtype)
-        or pa.types.is_list(dtype)
+def _is_list_type(dtype: pa.DataType) -> bool:
+    return (
+        pa.types.is_list(dtype)
+        or pa.types.is_large_list(dtype)
         or pa.types.is_fixed_size_list(dtype)
-    ):
-        return pa.list_(dtype.value_field.with_type(_stream_storage_type(dtype.value_type)))
+    )
+
+
+def _non_view_type(dtype: pa.DataType) -> pa.DataType:
+    # PyArrow lacks sort, take, filter, and join kernels on view types.
+    if pa.types.is_string_view(dtype):
+        return pa.string()
+    if pa.types.is_binary_view(dtype):
+        return pa.binary()
     return dtype
 
 

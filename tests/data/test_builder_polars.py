@@ -6,6 +6,8 @@
 
 from datetime import UTC, datetime
 
+import pyarrow as pa
+
 from pytest import importorskip, mark, raises
 
 from lenskit.data import Dataset, DatasetBuilder
@@ -128,19 +130,44 @@ def test_empty_typed_native_frame():
     builder.add_entities("item", frame)
     dataset = builder.build()
     assert dataset.item_count == 0
-    assert str(dataset.entities("item").arrow().field("title").type) == "large_string"
+    arrow_tbl = dataset.entities("item").arrow()
+    assert arrow_tbl.field("item_id").type == pa.string()
+    assert arrow_tbl.field("title").type == pa.string()
+    assert arrow_tbl.field("features").type == pa.list_(pa.float64())
+
+
+def test_native_string_view_interop_with_existing_strings():
+    builder = DatasetBuilder()
+    builder.add_entities("item", ["a", "b"])
+    builder.add_interactions(
+        "click",
+        pl.DataFrame({"user_id": ["u1", "u2"], "item_id": ["b", "c"], "source": ["web", "app"]}),
+        entities=["user", "item"],
+        missing="insert",
+    )
+    builder.filter_interactions("click", remove=pl.DataFrame({"item_id": ["b"]}))
+    dataset = builder.build()
+    assert dataset.items.ids().tolist() == ["a", "b", "c"]
+    assert dataset.users.ids().tolist() == ["u1", "u2"]
+    assert dataset.interaction_table(format="arrow", original_ids=True).to_pylist() == [
+        {"user_id": "u2", "item_id": "c", "source": "app"}
+    ]
 
 
 def test_native_frame_save_and_reload(tmp_path):
     frame = pl.DataFrame(
         {
-            "item_id": [3, 1, 2],
+            "item_id": ["c", "a", "b"],
+            "title": ["Gamma", None, "Beta"],
+            "tags": [["t1", "t2"], [], None],
+            "payload": pl.Series([b"\x00\xff", None, b"abc"], dtype=pl.Binary),
             "features": pl.Series([[0.1, 0.2], None, [0.3, 0.4]], dtype=pl.Array(pl.Float64, 2)),
         }
     )
     builder = DatasetBuilder()
     builder.add_entities("item", frame)
     original = builder.build()
+    assert original.entities("item").select(ids=["b"]).attribute("title").value() == "Beta"
     original.save(tmp_path / "dataset")
     restored = Dataset.load(tmp_path / "dataset")
     assert (

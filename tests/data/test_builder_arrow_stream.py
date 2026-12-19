@@ -231,3 +231,110 @@ def test_empty_scalar_attribute_keeps_type(table_source):
     builder.add_entities("item", table_source(frame))
     result = builder.build().entities("item").arrow()
     assert result.field("title").type == pa.string()
+
+
+def test_string_and_binary_views_support_selection_and_filtering(table_source):
+    frame = pa.table(
+        {
+            "item_id": pa.array(["b", "a"], type=pa.string_view()),
+            "title": pa.array(["Beta title over twelve bytes", None], type=pa.string_view()),
+            "payload": pa.array(
+                [b"\x00\xff", b"longer binary view payload"], type=pa.binary_view()
+            ),
+            "tags": pa.array(
+                [["x", "longer tag value"], []],
+                type=pa.large_list(pa.string_view()),
+            ),
+        }
+    )
+    builder = DatasetBuilder()
+    builder.add_entities("item", table_source(frame))
+    builder.add_interactions(
+        "click",
+        table_source(
+            pa.table(
+                {
+                    "user_id": pa.array(["u2", "u1"], type=pa.string_view()),
+                    "item_id": pa.array(["b", "a"], type=pa.string_view()),
+                    "context": pa.array(["mobile", "desktop"], type=pa.string_view()),
+                }
+            )
+        ),
+        entities=["user", "item"],
+        missing="insert",
+    )
+    builder.filter_interactions(
+        "click", remove=table_source(pa.table({"item_id": pa.array(["a"], type=pa.string_view())}))
+    )
+    dataset = builder.build()
+    arrow_tbl = dataset.entities("item").arrow()
+
+    assert arrow_tbl.field("item_id").type == pa.string()
+    assert arrow_tbl.field("title").type == pa.string()
+    assert arrow_tbl.field("payload").type == pa.binary()
+    assert arrow_tbl.field("tags").type == pa.list_(pa.string())
+    assert dataset.entities("item").select(ids=["b"]).arrow().to_pylist() == [
+        {
+            "item_id": "b",
+            "title": "Beta title over twelve bytes",
+            "payload": b"\x00\xff",
+            "tags": ["x", "longer tag value"],
+        }
+    ]
+    assert dataset.interaction_table(format="arrow", original_ids=True).to_pylist() == [
+        {"user_id": "u2", "item_id": "b", "context": "mobile"}
+    ]
+
+
+def test_string_view_dictionary_attributes_and_mixed_id_updates(table_source):
+    builder = DatasetBuilder()
+    builder.add_entities("item", pa.array(["b", "a"], type=pa.string_view()))
+    builder.add_entities("item", pa.array(["b", "c"], type=pa.string()), duplicates="update")
+    builder.add_scalar_attribute(
+        "item",
+        "category",
+        table_source(
+            pa.table(
+                {
+                    "item_id": pa.array(["c", "a"], type=pa.string_view()),
+                    "category": pa.array(["news", "news"], type=pa.string_view()),
+                }
+            )
+        ),
+        dictionary=True,
+    )
+    builder.add_list_attribute(
+        "item",
+        "tags",
+        table_source(
+            pa.table(
+                {
+                    "item_id": pa.array(["a", "b"], type=pa.string()),
+                    "tags": pa.array(
+                        [["t1", "t2"], ["t1"]],
+                        type=pa.large_list(pa.string_view()),
+                    ),
+                }
+            )
+        ),
+        dictionary=True,
+    )
+    dataset = builder.build()
+    arrow_tbl = dataset.entities("item").arrow()
+    assert arrow_tbl.field("item_id").type == pa.string()
+    assert arrow_tbl.column("item_id").to_pylist() == ["a", "b", "c"]
+    assert arrow_tbl.column("category").to_pylist() == ["news", None, "news"]
+    assert arrow_tbl.column("tags").to_pylist() == [["t1", "t2"], ["t1"], None]
+
+
+def test_direct_large_list_and_invalid_list_attribute():
+    builder = DatasetBuilder()
+    builder.add_entities("item", [1, 2])
+    large_tags = pa.array([["x"], None], type=pa.large_list(pa.string_view()))
+    builder.add_list_attribute("item", "tags", [2, 1], large_tags)
+    with raises(TypeError, match="did not resolve to list"):
+        builder.add_list_attribute("item", "bad", [1, 2], pa.array(["x", "y"]))
+
+    arrow_tbl = builder.build().entities("item").arrow()
+    assert arrow_tbl.field("tags").type == pa.list_(pa.string())
+    assert arrow_tbl.column("tags").to_pylist() == [None, ["x"]]
