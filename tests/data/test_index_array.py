@@ -35,7 +35,7 @@ def indexed_arrays(draw: st.DrawFn, finite: bool = True) -> IndexedArray:
     """
     Strategy for drawing indexed arrays.
     """
-    ids = draw(ID_LISTS, label="ids")
+    ids = draw(ID_LISTS)
     values = draw(
         nph.arrays(
             st.one_of(
@@ -44,8 +44,7 @@ def indexed_arrays(draw: st.DrawFn, finite: bool = True) -> IndexedArray:
             ),
             shape=len(ids),
             elements={"allow_nan": not finite, "allow_infinity": not finite},
-        ),
-        label="values",
+        )
     )
     return IndexedArray(ids, values)
 
@@ -79,8 +78,7 @@ def test_create(ids):
 @given(ids=ID_LISTS, data=st.data())
 def test_input_formats(ids, data, id_format, value_format):
     values = data.draw(
-        st.lists(st.integers(-(2**31), 2**31 - 1), min_size=len(ids), max_size=len(ids)),
-        label="values",
+        st.lists(st.integers(-(2**31), 2**31 - 1), min_size=len(ids), max_size=len(ids))
     )
 
     ids = id_array(ids)
@@ -199,7 +197,7 @@ def test_null_ids(ids):
 
 @given(array=indexed_arrays(), data=st.data())
 def test_slice(array: IndexedArray, data: st.DataObject):
-    index = data.draw(st.slices(len(array)), label="slice")
+    index = data.draw(st.slices(len(array)))
     # steps within bounds
     assume(index.step is None or index.step == 1)
     # positive slices
@@ -215,7 +213,7 @@ def test_slice(array: IndexedArray, data: st.DataObject):
 @given(array=indexed_arrays(), data=st.data())
 def test_mask(array, data):
     mask = np.array(
-        data.draw(st.lists(st.booleans(), min_size=len(array), max_size=len(array)), label="mask"),
+        data.draw(st.lists(st.booleans(), min_size=len(array), max_size=len(array))),
         dtype=np.bool_,
     )
 
@@ -234,7 +232,7 @@ def test_position_index(array, data):
         if array
         else st.just([])
     )
-    index = np.array(data.draw(positions, label="positions"), dtype=np.int64)
+    index = np.array(data.draw(positions), dtype=np.int64)
 
     subset = array[index]
 
@@ -248,8 +246,8 @@ def test_position_index(array, data):
 @given(array=indexed_arrays(), data=st.data())
 def test_align_id_subset(array: IndexedArray, data, missing):
     ids = array.ids(format="arrow").to_pylist()
-    keep = data.draw(st.permutations(ids), label="keep")
-    size = data.draw(st.integers(0, len(ids)), label="subset size")
+    keep = data.draw(st.permutations(ids))
+    size = data.draw(st.integers(0, len(ids)))
     keep = keep[:size]
 
     aligned = array.align(keep, missing=missing)
