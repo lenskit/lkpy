@@ -177,6 +177,45 @@ data sources.
     lenskit.data.DatasetBuilder
     lenskit.data.from_interactions_df
 
+Polars and Arrow Stream Inputs
+------------------------------
+
+:class:`DatasetBuilder` accepts tables that implement the `Arrow PyCapsule
+stream interface`_, including Polars data frames and Arrow record batch readers.
+Polars is optional and is not imported by LensKit. Install ``lenskit[polars]``
+to include it, or use an existing Polars installation. For example:
+
+.. code-block:: python
+
+    import polars as pl
+    from lenskit.data import DatasetBuilder
+
+    ratings = pl.DataFrame({
+        "user_id": [1, 1, 2],
+        "item_id": [10, 20, 10],
+        "rating": [4.0, 3.0, 5.0],
+    })
+    builder = DatasetBuilder()
+    builder.add_interactions(
+        "rating", ratings, entities=["user", "item"], missing="insert"
+    )
+    dataset = builder.build()
+
+The same table interface is available for entity tables, scalar and list
+attribute tables, and the ``remove`` table for filtering interactions. Tables
+must contain explicit ID columns such as ``user_id`` or ``item_id``. Pandas
+entity data frames retain their existing index-based ID behavior.
+
+Streams are consumed once into an Arrow table. Entity ID columns in interaction
+and filter tables are resolved directly against entity vocabularies, while
+stored view types and large or fixed-size list attributes are cast to Arrow
+types supported by PyArrow table kernels, preserving null lists distinct from
+empty lists. Collect a Polars lazy frame before passing it to the builder. This
+input support does not change the formats returned by dataset or evaluation
+methods.
+
+.. _Arrow PyCapsule stream interface: https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html
+
 Loading Common Datasets
 ~~~~~~~~~~~~~~~~~~~~~~~
 
