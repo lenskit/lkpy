@@ -129,8 +129,8 @@ class BasePipelineTuner(ABC):
         """
         if self.objective is None:
             raise RuntimeError("no metric specified")
-        # objective_metric rejects metrics without a direction
-        assert self.objective.OPT_DIRECTION is not None
+        if self.objective.OPT_DIRECTION is None:
+            raise ValueError(f"metric {self.objective.label} has no optimization direction")
         return self.objective.OPT_DIRECTION
 
     @property

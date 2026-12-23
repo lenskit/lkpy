@@ -9,6 +9,7 @@ from pathlib import Path
 from pytest import raises, skip
 
 from lenskit.config import LenskitSettings, reconfigure
+from lenskit.metrics import ListLength
 from lenskit.schemas.tuning import MetricConfig, TuningSpec
 
 test_dir = Path(__file__).parent
@@ -115,6 +116,20 @@ def test_tuner_minimizes_rmse():
     tuner = PipelineTuner(spec)
 
     assert tuner.mode == "min"
+
+
+def test_tuner_mode_needs_direction():
+    try:
+        from lenskit.tuning import PipelineTuner
+    except ImportError:
+        skip("optuna not available")
+
+    spec = TuningSpec.load(Path("pipelines/als-implicit-search.toml"))
+    tuner = PipelineTuner(spec)
+    # the tuner rejects such metrics at setup, so set one afterwards
+    tuner.objective = ListLength()
+    with raises(ValueError, match="no optimization direction"):
+        _ = tuner.mode
 
 
 def test_tuner_spec_metric_overrides_default_table():
