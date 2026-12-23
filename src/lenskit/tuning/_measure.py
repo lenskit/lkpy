@@ -20,7 +20,6 @@ from lenskit.metrics import (
     RBP,
     RMSE,
     Hit,
-    ListMetric,
     LogRBP,
     MeasurementCollector,
     Metric,
@@ -116,8 +115,7 @@ def objective_metric(search: SearchConfig) -> Metric | None:
             If the metric is unknown, its options are invalid, or it has no
             optimization direction.
         TypeError:
-            If the name is not a metric, or the metric has no per-list mean to
-            optimize.
+            If the name is not a metric.
     """
     match search.metric:
         case None:
@@ -149,9 +147,6 @@ def objective_metric(search: SearchConfig) -> Metric | None:
     except TypeError as e:
         raise ValueError(f"invalid options for metric {name}: {e}") from e
 
-    # the tuner needs a mean over lists (LogRBP gives a log mean)
-    if not isinstance(metric, ListMetric | PredictMetric | LogRBP):
-        raise TypeError(f"metric {name} has no per-list mean to optimize")
     if metric.OPT_DIRECTION is None:
         raise ValueError(f"metric {name} has no optimization direction (OPT_DIRECTION)")
 
@@ -181,6 +176,9 @@ def _collect_means(collector: MeasurementCollector) -> dict[str, object]:
             means[name] = summary[f"{name}.mean"]
         elif f"{name}.logmean" in summary:
             means[name] = summary[f"{name}.logmean"]
+        elif name in summary:
+            # metrics such as ListGini summarize to a single value
+            means[name] = summary[name]
         else:
             raise ValueError(f"No supported aggregate for metric {name}")
 

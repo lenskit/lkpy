@@ -12,12 +12,13 @@ from pytest import approx, raises
 
 from lenskit.basic import PopScorer
 from lenskit.batch import recommend
-from lenskit.data import Dataset
-from lenskit.metrics import NDCG, RBP, MeasurementCollector
+from lenskit.data import Dataset, ItemList
+from lenskit.metrics import NDCG, RBP, MeasurementCollector, Metric
 from lenskit.pipeline import topn_pipeline
 from lenskit.schemas.tuning import MetricConfig, SearchConfig, TuningSpec
 from lenskit.splitting import simple_test_pair
 from lenskit.tuning._measure import (
+    _collect_means,
     _with_metric,
     measure_pipeline,
     metric_label,
@@ -82,12 +83,6 @@ def test_length_on_prediction_metric():
         objective_metric(search_metric("RMSE@5"))
 
 
-def test_metric_without_mean():
-    # UniqueItemCount counts items across all lists, so there is no per-list mean
-    with raises(TypeError, match="per-list mean"):
-        objective_metric(search_metric("UniqueItemCount"))
-
-
 def test_metric_without_direction():
     # longer lists are neither better nor worse, so ListLength declares no direction
     with raises(ValueError, match="optimization direction"):
@@ -104,6 +99,65 @@ def test_with_metric_replaces_same_label():
     metrics = _with_metric([RBP(), NDCG()], objective)
     assert [m.label for m in metrics] == ["NDCG", "RBP"]
     assert metrics[-1] is objective
+
+
+class ItemTotal(Metric[int, float]):
+    """
+    Test metric that sums list lengths, so it summarizes to one value and no mean.
+    """
+
+    OPT_DIRECTION = "max"
+
+    def measure_list(self, output, test, /):
+        return len(output)
+
+    def create_accumulator(self):
+        return TotalAccumulator()
+
+
+class TotalAccumulator:
+    def __init__(self):
+        self.total = 0
+
+    def add(self, value: int):
+        self.total += value
+
+    def accumulate(self) -> float:
+        return self.total
+
+
+class ItemTotalStats(ItemTotal):
+    """
+    Test metric that summarizes to several values, none of them a mean.
+    """
+
+    def create_accumulator(self):
+        return StatsAccumulator()
+
+
+class StatsAccumulator(TotalAccumulator):
+    def accumulate(self) -> dict[str, float]:
+        return {"total": self.total, "double": 2 * self.total}
+
+
+def collect_lengths(metric: Metric, *lengths: int) -> MeasurementCollector:
+    collector = MeasurementCollector()
+    collector.add_metric(metric)
+    for n in lengths:
+        collector.add_list_measurement(ItemList(item_ids=list(range(n))), ItemList())
+    return collector
+
+
+def test_collect_single_value():
+    # lists of 2 and 3 items sum to 5
+    collector = collect_lengths(ItemTotal(), 2, 3)
+    assert _collect_means(collector) == {"ItemTotal": 5}
+
+
+def test_collect_without_mean_or_value():
+    collector = collect_lengths(ItemTotalStats(), 2, 3)
+    with raises(ValueError, match="No supported aggregate"):
+        _collect_means(collector)
 
 
 def test_measure_replaces_default_with_same_label(ml_ds: Dataset):
