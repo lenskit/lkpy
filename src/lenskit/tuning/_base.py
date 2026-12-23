@@ -12,7 +12,6 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 import numpy as np
 from pydantic import JsonValue
@@ -20,6 +19,8 @@ from pydantic import JsonValue
 from lenskit.config import TuneSettings, lenskit_config
 from lenskit.data import Dataset, ItemListCollection
 from lenskit.logging import Task, get_logger
+from lenskit.metrics import Metric, OptDirection
+from lenskit.metrics.predict import PredictMetric
 from lenskit.pipeline import PipelineBuilder
 from lenskit.pipeline.config import PipelineConfig
 from lenskit.pipeline.nodes import ComponentConstructorNode
@@ -27,6 +28,8 @@ from lenskit.random import RNGInput, spawn_seed
 from lenskit.schemas.tuning import PipelineFile, TuningSpec
 from lenskit.splitting import TTSplit
 from lenskit.training import UsesTrainer
+
+from ._measure import objective_metric
 
 _log = get_logger(__name__)
 
@@ -46,6 +49,7 @@ class BasePipelineTuner(ABC):
     pipe_name: str | None
     random_seed: np.random.SeedSequence
     iterative: bool
+    objective: Metric | None
 
     data: TTSplit
 
@@ -86,6 +90,16 @@ class BasePipelineTuner(ABC):
                 raise RuntimeError("attempted to search non-class component")
         self.pipe_name = pb.name
 
+        # build the metric now, so a bad configuration fails before training starts
+        self.objective = objective_metric(self.spec.search)
+        if (
+            isinstance(self.objective, PredictMetric)
+            and pb.node("rating-predictor", missing=None) is None
+        ):
+            raise ValueError(
+                f"metric {self.objective.label} needs a pipeline with a rating-predictor"
+            )
+
     def set_data(
         self, train: Dataset | Path, test: ItemListCollection | Path, *, name: str | None = None
     ):
@@ -100,16 +114,24 @@ class BasePipelineTuner(ABC):
         self.data = TTSplit(train, test, name=name or train.name)
 
     @property
-    def metric(self):
-        metric = self.spec.search.metric
-        if metric is None:
+    def metric(self) -> str:
+        """
+        The label of the metric to optimize.
+        """
+        if self.objective is None:
             raise RuntimeError("no metric specified")
-        else:
-            return metric
+        return self.objective.label
 
     @property
-    def mode(self) -> Literal["min", "max"]:
-        return self.spec.search.resolved_direction()
+    def mode(self) -> OptDirection:
+        """
+        The optimization direction of the metric.
+        """
+        if self.objective is None:
+            raise RuntimeError("no metric specified")
+        if self.objective.OPT_DIRECTION is None:
+            raise ValueError(f"metric {self.objective.label} has no optimization direction")
+        return self.objective.OPT_DIRECTION
 
     @property
     def pipeline(self) -> PipelineConfig:
