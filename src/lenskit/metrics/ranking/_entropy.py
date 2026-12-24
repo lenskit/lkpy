@@ -197,10 +197,12 @@ class RankBiasedEntropy(ListMetric, RankingMetricBase):
         recs = self.truncate(recs)
 
         item_nums = recs.numbers(vocabulary=self._item_vocab, missing="negative")
-        item_nums = item_nums[item_nums >= 0]
-        if len(item_nums) == 0:
+        # unknown items have no categories, the others keep their ranks
+        known = item_nums >= 0
+        if not np.any(known):
             return np.nan
 
-        categories = self._cat_matrix[item_nums, :]
+        categories = self._cat_matrix[item_nums[known], :]
+        weights = self.weight.weight(np.arange(1, len(recs) + 1))
 
-        return rank_biased_entropy(recs, categories, weight=self.weight)
+        return matrix_column_entropy(categories, weights=weights[known])
