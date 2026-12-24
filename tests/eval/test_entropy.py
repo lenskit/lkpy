@@ -178,3 +178,15 @@ def test_rank_biased_entropy_class_measure_list(ml_ds):
     assert val <= np.log2(rbe._cat_matrix.shape[1])
 
     assert isinstance(rbe.weight, GeometricRankWeight)
+
+
+def test_rank_biased_entropy_unknown_items(ml_ds):
+    "unknown items are skipped, and the other items keep the weights of their ranks"
+    rbe = RankBiasedEntropy(ml_ds, "genres")
+    items = ml_ds.items.ids()[:4]
+    recs = ItemList([-1, items[0], items[1], -2, items[2], items[3]], ordered=True)
+
+    weights = GeometricRankWeight(0.85).weight(np.array([2, 3, 5, 6]))
+    expected = matrix_column_entropy(rbe._cat_matrix[:4, :], weights)
+
+    assert rbe.measure_list(recs, ItemList()) == approx(expected)
