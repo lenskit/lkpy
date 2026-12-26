@@ -12,6 +12,8 @@ pub mod content_int;
 pub mod content_string;
 mod table;
 
+// Use the same ID hashing policy for position indexes and growing sets.
+pub(crate) use rustc_hash::FxBuildHasher as IDHasher;
 pub use table::{IndirectHashTable, PositionLookup};
 
 /// Errors that can be raised by the hashing abstraction.

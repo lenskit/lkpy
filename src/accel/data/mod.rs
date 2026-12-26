@@ -19,6 +19,7 @@ use sha1::{Digest, Sha1};
 mod cooc;
 mod coordinates;
 mod dedup;
+mod id_set;
 mod ids;
 mod index;
 mod pairs;
@@ -47,6 +48,8 @@ pub mod pymod {
     use super::cooc::dense_cooc;
     #[pymodule_export]
     use super::hash_array;
+    #[pymodule_export]
+    use super::id_set::IDSet;
     #[pymodule_export]
     use super::ids::id_array;
     #[pymodule_export]

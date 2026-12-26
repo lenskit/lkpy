@@ -4,7 +4,7 @@
 // Licensed under the MIT license, see LICENSE.md for details.
 // SPDX-License-Identifier: MIT
 
-use std::hash::{Hash, Hasher};
+use std::hash::BuildHasher;
 
 use arrow::array::{
     Array, ArrayData, AsArray, BinaryBuilder, FixedSizeBinaryArray, GenericByteArray,
@@ -17,9 +17,8 @@ use arrow_schema::DataType;
 use log::*;
 use pyo3::exceptions::PyTypeError;
 use pyo3::types::PyAnyMethods;
-use rustc_hash::FxHasher;
 
-use super::{IndirectHashContent, IndirectSearcher};
+use super::{IDHasher, IndirectHashContent, IndirectSearcher};
 
 /// Helper trait for accessing string arrays.
 pub trait BytesAccess {
@@ -113,10 +112,7 @@ impl<'a, A: BytesAccess> IndirectSearcher<'a> for BytesSearch<'a, A> {
 }
 
 fn hash_array_idx(arr: &dyn BytesAccess, idx: usize) -> u64 {
-    let mut h = FxHasher::default();
-    let v = arr.value(idx);
-    v.hash(&mut h);
-    h.finish()
+    IDHasher.hash_one(arr.value(idx))
 }
 
 fn compare_array_idx<A: BytesAccess>(
