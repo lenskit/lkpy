@@ -7,7 +7,7 @@ from pydantic import JsonValue
 from typing_extensions import TypeVar
 
 from lenskit.data.matrix import SparseRowArray
-from lenskit.data.types import ID
+from lenskit.data.types import ID, IDSequence
 from lenskit.parallel import AccelTask
 
 _A = TypeVar("_A", bound=pa.Array, default=pa.Array)
@@ -67,6 +67,11 @@ def sample_negatives(
 ) -> np.ndarray[tuple[int, int], np.dtype[np.int32]]: ...
 def hash_array(arr: pa.Array, /) -> str: ...
 def pyon_loads(data: str) -> JsonValue: ...
+
+class IDSet:
+    def update(self, ids: pa.Array) -> None: ...
+    def update_values(self, ids: IDSequence) -> None: ...
+    def __len__(self) -> int: ...
 
 class IDIndex:
     """

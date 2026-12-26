@@ -10,7 +10,11 @@ Basic set statistics.
 
 from typing import override
 
-from lenskit.data import ID, ItemList
+import numpy as np
+import pyarrow as pa
+
+from lenskit._accel import data as _data_accel
+from lenskit.data import ItemList
 from lenskit.data.accum import Accumulator
 from lenskit.data.types import IDSequence
 from lenskit.metrics import Metric
@@ -46,7 +50,7 @@ class TestItemCount(ListMetric):
         return len(test)
 
 
-class UniqueItemCount(Metric[IDSequence, int]):
+class UniqueItemCount(Metric[pa.Array, int]):
     """
     Count the number of unique items in the recommendation lists.
 
@@ -54,23 +58,46 @@ class UniqueItemCount(Metric[IDSequence, int]):
         Caller
     """
 
-    def measure_list(self, recs: ItemList, test: ItemList) -> IDSequence:
-        return recs.ids()
+    def measure_list(self, recs: ItemList, test: ItemList) -> pa.Array:
+        return recs.ids(format="arrow")
 
     def create_accumulator(self):
         return UniqueItemAccumulator()
 
 
 class UniqueItemAccumulator(Accumulator):
-    _ids: set[ID]
-
     def __init__(self):
-        self._ids = set()
+        self._ids = _data_accel.IDSet()
+        self._batch_type: pa.DataType | None = None
+        self._pending: list[pa.Array] = []
+
+    def _flush(self) -> None:
+        if self._pending:
+            self._ids.update(pa.concat_arrays(self._pending))
+            self._pending.clear()
 
     @override
-    def add(self, value: IDSequence) -> None:
-        self._ids.update(value)  # ty: ignore[invalid-argument-type]
+    def add(self, value: IDSequence | pa.Array) -> None:
+        if isinstance(value, pa.Array):
+            # Cross the Arrow bridge once per batch of short lists. Let Rust
+            # validate the first array of each type and any array with nulls.
+            if len(value) < 64 and value.type == self._batch_type and not value.null_count:
+                self._pending.append(value)
+                if len(self._pending) == 32:
+                    self._flush()
+            else:
+                self._flush()
+                self._ids.update(value)
+                self._batch_type = value.type
+        elif isinstance(value, np.ndarray) and value.dtype.kind in "iu":
+            self._ids.update(pa.array(value))
+        elif isinstance(value, pa.ChunkedArray):
+            for chunk in value.chunks:
+                self._ids.update(chunk)
+        else:
+            self._ids.update_values(value)
 
     @override
     def accumulate(self) -> int:
+        self._flush()
         return len(self._ids)

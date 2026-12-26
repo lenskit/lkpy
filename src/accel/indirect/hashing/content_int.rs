@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: MIT
 
 use std::convert::Infallible;
-use std::hash::{Hash, Hasher};
+use std::hash::{BuildHasher, Hash};
 
 use arrow::array::{
     Array, ArrayData, ArrowPrimitiveType, AsArray, PrimitiveArray, PrimitiveBuilder, make_array,
@@ -13,11 +13,10 @@ use arrow::array::{
 use arrow::compute::cast;
 use arrow::pyarrow::PyArrowType;
 use pyo3::{exceptions::PyTypeError, prelude::*, types::PyInt};
-use rustc_hash::FxHasher;
 
 use log::*;
 
-use super::{IndirectHashContent, IndirectSearcher};
+use super::{IDHasher, IndirectHashContent, IndirectSearcher};
 
 /// Backend hash storage for primitive (integer) arrays.
 pub struct PrimitiveContentArray<T: ArrowPrimitiveType> {
@@ -123,10 +122,7 @@ where
     T: ArrowPrimitiveType,
     T::Native: Hash,
 {
-    let mut h = FxHasher::default();
-    let v = arr.value(idx);
-    v.hash(&mut h);
-    h.finish()
+    IDHasher.hash_one(arr.value(idx))
 }
 
 fn compare_array_idx<T>(
