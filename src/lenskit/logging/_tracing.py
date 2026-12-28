@@ -20,7 +20,7 @@ from structlog.stdlib import BoundLogger
 from ._proxy import get_logger
 
 __trace_debug = os.environ.get("LK_TRACE", "no").lower() == "debug"
-# default based on env var, so that LK_TRACE=debug enabels even without
+# default based on env var, so that LK_TRACE=debug enables even without
 # debug config — useful for tests.
 _tracing_active: bool | Literal["debug"] = "debug" if __trace_debug else False
 
