@@ -29,6 +29,7 @@ Seventh feature release in 2026, with more feature updates and bug fixes.
   ``name`` and metric options, such as ``{ name = "RBP", patience = 0.5 }``.  The tuner
   now uses the metric's ``OPT_DIRECTION`` to decide whether to minimize or maximize it
   (:issue:`1255`, :pr:`1287`).
+- :class:`~lenskit.data.DatasetBuilder` now supports Polars data frames (:issue:`1230`, :pr:`1247` by :user:`appleweiping`).
 
 .. _2026.6.0:
 
