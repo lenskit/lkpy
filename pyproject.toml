@@ -2,7 +2,7 @@
 name = "lenskit"
 description = "Toolkit for recommender systems research, teaching, and more."
 readme = "README.md"
-requires-python = ">= 3.12.5"
+requires-python = ">= 3.13"
 license = "MIT"
 license-files = ["LICENSE.md"]
 authors = [{ name = "Michael Ekstrand", email = "mdekstrand@drexel.edu" }]
@@ -10,9 +10,6 @@ classifiers = [
   "Intended Audience :: Science/Research",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
   "backports.zstd ~=1.8; python_version<'3.14'",
@@ -28,7 +25,7 @@ dependencies = [
   "pyarrow >=25",
   "pydantic-settings~=2.8",
   "pydantic ~=2.12",
-  "pyzmq >=26",
+  "pyzmq >=27",
   "requests ~=2.28",
   "rich >=13.5",
   "scipy >=1.13",
@@ -197,7 +194,7 @@ doctest_subpackage_requires = ["src/lenskit/hpf.py = hpfrec"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 
 [tool.ruff.lint]
 preview = true
