@@ -8,11 +8,7 @@ from __future__ import annotations
 
 from collections import namedtuple
 from collections.abc import Sequence
-from typing import Any, NamedTuple, TypeAlias, overload
-
-from typing_extensions import (
-    TypeVar,
-)
+from typing import Any, NamedTuple, TypeAlias, TypeVar, overload
 
 from ..types import ID
 

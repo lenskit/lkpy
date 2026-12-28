@@ -1,10 +1,9 @@
 from collections.abc import Sequence
-from typing import Literal
+from typing import Literal, TypeVar
 
 import numpy as np
 import pyarrow as pa
 from pydantic import JsonValue
-from typing_extensions import TypeVar
 
 from lenskit.data.matrix import SparseRowArray
 from lenskit.data.types import ID

@@ -25,7 +25,7 @@ _active_pbs: dict[str, Progress] = {}
 @contextmanager
 def item_progress_handle(
     *args: item_progress.args, **kwargs: item_progress.kwargs
-) -> Generator[str, None, None]:
+) -> Generator[str]:
     with item_progress(*args, **kwargs) as pb:
         h = uuid4().hex
         _active_pbs[h] = pb

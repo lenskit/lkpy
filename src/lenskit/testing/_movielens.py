@@ -44,7 +44,7 @@ class DemoRecs(NamedTuple):
 
 
 @pytest.fixture(scope="session")
-def ml_ratings() -> Generator[pd.DataFrame, None, None]:
+def ml_ratings() -> Generator[pd.DataFrame]:
     """
     Fixture to load the test MovieLens ratings as a data frame. To use this,
     just include it as a parameter in your test::
@@ -59,7 +59,7 @@ def ml_ratings() -> Generator[pd.DataFrame, None, None]:
 
 
 @pytest.fixture(scope="session")
-def ml_ds_unchecked() -> Generator[Dataset, None, None]:
+def ml_ds_unchecked() -> Generator[Dataset]:
     """
     Fixture to load the MovieLens dataset, without checking for modifications.
 
@@ -69,7 +69,7 @@ def ml_ds_unchecked() -> Generator[Dataset, None, None]:
 
 
 @pytest.fixture(scope="function" if retrain else "module")
-def ml_ds(ml_ds_unchecked: Dataset) -> Generator[Dataset, None, None]:
+def ml_ds(ml_ds_unchecked: Dataset) -> Generator[Dataset]:
     """
     Fixture to load the MovieLens test dataset.  To use this, just include it as
     a parameter in your test::
@@ -104,7 +104,7 @@ def ml_ds(ml_ds_unchecked: Dataset) -> Generator[Dataset, None, None]:
 
 
 @pytest.fixture
-def ml_100k() -> Generator[pd.DataFrame, None, None]:
+def ml_100k() -> Generator[pd.DataFrame]:
     """
     Fixture to load the MovieLens 100K dataset (currently as a data frame).  It skips
     the test if the ML100K data is not available.
@@ -115,7 +115,7 @@ def ml_100k() -> Generator[pd.DataFrame, None, None]:
 
 
 @pytest.fixture(scope="session")
-def ml_20m() -> Generator[Dataset, None, None]:
+def ml_20m() -> Generator[Dataset]:
     if not ml_25m_zip.exists():
         pytest.skip("ML25M data not available")
     yield load_movielens(ml_25m_zip)

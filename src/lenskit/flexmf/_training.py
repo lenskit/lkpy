@@ -10,13 +10,12 @@ import math
 from abc import abstractmethod
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Generic, Self
+from typing import TYPE_CHECKING, Generic, Self, TypeVar
 
 import numpy as np
 import structlog
 import torch
 from torch import Tensor
-from typing_extensions import TypeVar
 
 from lenskit.data import Dataset, MatrixRelationshipSet
 from lenskit.logging import get_logger, item_progress
@@ -339,7 +338,7 @@ class FlexMFTrainingEpoch:
 
     def batches(
         self, fields: Sequence[str] | set[str] | None = None
-    ) -> Generator[FlexMFTrainingBatch, None, None]:
+    ) -> Generator[FlexMFTrainingBatch]:
         """
         Iterate over batches in this epoch.
 

@@ -442,7 +442,7 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
         columns: Mapping[str, pa.DataType] | Sequence[pa.Field] | pa.Schema | None = None,
         *,
         layout: Literal["native", "flat"] = "native",
-    ) -> Generator[pa.RecordBatch, None, None]:
+    ) -> Generator[pa.RecordBatch]:
         """
         Get the item list collection as Arrow record batches (in native layout).
         """

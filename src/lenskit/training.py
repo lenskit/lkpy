@@ -16,10 +16,18 @@ import platform
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from time import perf_counter
-from typing import TYPE_CHECKING, Generic, Literal, Protocol, overload, override, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Generic,
+    Literal,
+    Protocol,
+    TypeVar,
+    overload,
+    override,
+    runtime_checkable,
+)
 
 import numpy as np
-from typing_extensions import TypeVar
 
 from lenskit.config import parse_flag
 from lenskit.data import Dataset, ItemList

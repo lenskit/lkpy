@@ -314,7 +314,7 @@ class TaskLimiter:
     def add_task(self, task: ray.ObjectRef | ray.ObjectID):
         self._tasks.append(task)
 
-    def results_until_limit(self) -> Generator[ray.ObjectRef, None, None]:
+    def results_until_limit(self) -> Generator[ray.ObjectRef]:
         """
         Iterate over available results until the number of pending results tasks
         is less than the limit, blocking as needed.
@@ -335,7 +335,7 @@ class TaskLimiter:
         for r in self.results_until_limit():
             ray.get(r)
 
-    def drain_results(self) -> Generator[ray.ObjectRef, None, None]:
+    def drain_results(self) -> Generator[ray.ObjectRef]:
         """
         Iterate over all remaining tasks until the pending task list is empty,
         blocking as needed.
@@ -355,7 +355,7 @@ class TaskLimiter:
         for r in self.drain_results():
             ray.get(r)
 
-    def _drain_until(self, limit: int) -> Generator[ray.ObjectRef, None, None]:
+    def _drain_until(self, limit: int) -> Generator[ray.ObjectRef]:
         while self._tasks and len(self._tasks) > limit:
             done, remaining = ray.wait(self._tasks)
             self._tasks = remaining

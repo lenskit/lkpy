@@ -15,10 +15,9 @@ from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from os import PathLike
 from pathlib import Path
-from typing import Any, overload
+from typing import Any, TypeVar, overload
 
 from pydantic_settings import TomlConfigSettingsSource
-from typing_extensions import TypeVar
 
 from lenskit.diagnostics import ConfigWarning
 from lenskit.logging import get_logger

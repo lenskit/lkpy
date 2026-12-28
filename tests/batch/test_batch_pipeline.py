@@ -47,7 +47,7 @@ def mlb(ml_ratings: pd.DataFrame, ml_ds: Dataset) -> MLB:
 
 
 @fixture
-def ml_split(ml_100k: pd.DataFrame) -> Generator[TTSplit, None, None]:
+def ml_split(ml_100k: pd.DataFrame) -> Generator[TTSplit]:
     ds = from_interactions_df(ml_100k)
     yield sample_users(ds, 200, SampleN(5))
 

@@ -16,13 +16,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from inspect import Parameter, isabstract, signature
 from types import FunctionType, NoneType
-from typing import Any, Protocol, TypeVar, get_args, get_origin
+from typing import Any, Protocol, TypeVar, get_args, get_origin, get_type_hints, runtime_checkable
 
 from pydantic import BaseModel, JsonValue, TypeAdapter
 from typing_extensions import (
     get_annotations,
-    get_type_hints,
-    runtime_checkable,
 )
 
 from lenskit.diagnostics import PipelineWarning
