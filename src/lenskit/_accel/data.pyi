@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Literal, TypeVar
+from typing import Literal
 
 import numpy as np
 import pyarrow as pa
@@ -8,8 +8,6 @@ from pydantic import JsonValue
 from lenskit.data.matrix import SparseRowArray
 from lenskit.data.types import ID
 from lenskit.parallel import AccelTask
-
-_A = TypeVar("_A", bound=pa.Array, default=pa.Array)
 
 def transpose_csr(
     matrix: SparseRowArray, permute: bool
@@ -35,7 +33,11 @@ def count_cooc(
     *,
     ordered: bool = False,
     diagonal: bool = True,
-) -> AccelTask[list[pa.RecordBatch]]: ...
+) -> AccelTask[list[pa.RecordBatch]]:
+    """
+    Count co-occurrences of items in groups, returning a sparse matrix of counts.
+    """
+
 def dense_cooc(
     n_groups: int,
     n_items: int,
@@ -43,13 +45,17 @@ def dense_cooc(
     cols: pa.Int32Array,
     *,
     diagonal: bool = True,
-) -> AccelTask[np.ndarray[tuple[int, int], np.dtype[np.float32]]]: ...
-def scatter_array(dst: _A, idx: pa.Array, src: _A) -> _A:
+) -> AccelTask[np.ndarray[tuple[int, int], np.dtype[np.float32]]]:
+    """
+    Count co-occurrences of items in groups, returning a **dense** matrix of counts.
+    """
+
+def scatter_array[A: pa.Array = pa.Array](dst: A, idx: pa.Array, src: A) -> A:
     """
     Create a new array merging a base array with the scattered content of a second array.
     """
 
-def scatter_array_empty(dst_size: int, idx: pa.Array, src: _A) -> _A:
+def scatter_array_empty[A: pa.Array = pa.Array](dst_size: int, idx: pa.Array, src: A) -> A:
     """
     Scatter array elements into a new, otherwise-empty array.
     """
