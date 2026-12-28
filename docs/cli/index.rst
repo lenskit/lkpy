@@ -36,9 +36,6 @@ options and usage.
 ``lenskit data describe``
     Describe a :class:`~lenskit.data.Dataset`.
 
-``lenskit data fetch``
-    Fetch a public dataset.
-
 ``lenskit data split``
     Perform a global train-test split of a dataset.
 
