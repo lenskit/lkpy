@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, NamedTuple, TypeAlias, TypeVar
+from typing import Any, Literal, NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -74,9 +74,8 @@ type ArrayIndexer = ArrayIndex | ArrayMask | slice
 Supported indexers for arrays and item lists.
 """
 
-V = TypeVar("V", bound=np.number[Any], default=np.float32)
-NPMatrix: TypeAlias = np.ndarray[tuple[int, int], np.dtype[V]]
-NPVector: TypeAlias = np.ndarray[tuple[int], np.dtype[V]]
+type NPMatrix[V: np.number[Any] = np.float32] = np.ndarray[tuple[int, int], np.dtype[V]]
+type NPVector[V: np.number[Any] = np.float32] = np.ndarray[tuple[int], np.dtype[V]]
 
 type DF_FORMAT = Literal["numpy", "pandas", "torch"]
 type MAT_FORMAT = Literal["scipy", "torch", "pandas", "structure"]
