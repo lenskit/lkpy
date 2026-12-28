@@ -41,8 +41,6 @@ def convert(
     native format.
     """
 
-    log = _log.bind(src=[str(p) for p in src])
-
     match format:
         case None:
             _log.error("no data format specified")
@@ -50,9 +48,9 @@ def convert(
         case "movielens":
             from lenskit.data.sources.movielens import load_movielens
 
-            log.info("loading MovieLens data")
+            _log.info("loading MovieLens data")
             if len(src) != 1:
-                log.error("received %d source paths, MovieLens only takes one", len(src))
+                _log.error("received %d source paths, MovieLens only takes one", len(src))
 
             data = load_movielens(src[0])
         case "amazon":
@@ -74,14 +72,13 @@ def convert(
         case _:
             raise ValueError(f"unknown data format {format}")
 
-    log = _log.bind(dst=str(dst), name=data.name)
     if item_lists:
         icls = data.default_interaction_class()
-        log.info("extracting %s data", icls)
+        _log.info("extracting %s data", icls)
         rels = data.interactions(icls).matrix()
         ilc = rels.item_lists()
-        log.info("saving to native Parquet format")
+        _log.info("saving to native Parquet format")
         ilc.save_parquet(dst)
     else:
-        log.info("saving data in native format")
+        _log.info("saving data in native format")
         data.save(dst, summary=summary)

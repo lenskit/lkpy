@@ -45,23 +45,22 @@ def subset(
     Subset a LensKit dataset.
 
     The input SRC can be either a LensKit native dataset or a Parquet file
-    containing an item list colleciton in native format.  The "rows" in this
+    containing an item list collection in native format.  The "rows" in this
     subsetting operation are entire rows of the interaction matrix, typically
     users.
     """
-    log = _log.bind(src=str(src))
 
     dataset: Dataset | None = None
     lists: ItemListCollection
     if src.is_file():
-        log.info("loading ItemListCollection")
+        _log.info("loading ItemListCollection from %s", src)
         lists = ItemListCollection.load_parquet(src)
     else:
-        log.debug("loading Dataset")
+        _log.debug("loading Dataset from %s", src)
         dataset = Dataset.load(src)
-        log.info("extracting default interactions")
+        _log.info("extracting default interactions")
         if len(dataset.schema.relationships) > 1:
-            log.warning("Dataset has multiple relationships, only default interactions are subset")
+            _log.warning("Dataset has multiple relationships, only default interactions are subset")
 
         # TODO: support non-default interactions / multiple interaction sets
         lists = dataset.interactions().matrix().to_ilc()
@@ -69,12 +68,11 @@ def subset(
     if sample_rows is not None:
         lists = _subset_lists(lists, sample_rows)
 
-    log = _log.bind(dst=str(dst))
     if item_lists:
-        log.info("saving ItemListCollection Parquet in %s layout", layout)
+        _log.info("saving ItemListCollection Parquet in %s layout to %s", layout, dst)
         lists.save_parquet(dst, layout=layout)
     else:
-        log.info("saving full dataset")
+        _log.info("saving full dataset to %s", dst)
         lists.to_dataset().save(dst)
 
 
@@ -82,20 +80,19 @@ def _subset_lists(lists: ItemListCollection, n: int) -> ItemListCollection:
     """
     Subset the user lists.
     """
-    log = _log.bind(n_input=len(lists), n_output=n)
     if len(lists) <= n:
-        log.warning("input count exceeds target count, keeping all")
+        _log.warning("input count exceeds target count, keeping all")
         return lists
 
     rng = random_generator()
 
-    log.info("subsetting lists")
-    log.debug("picking row indices")
+    _log.info("subsetting lists")
+    _log.debug("picking row indices")
     rows = rng.choice(len(lists), n, replace=True)
 
-    log.debug("converting to arrow table")
+    _log.debug("converting to arrow table")
     table = lists.to_arrow()
-    log.debug("subsetting arrow table")
+    _log.debug("subsetting arrow table")
     table = table.take(rows)
-    log.debug("converting back to item list collection")
+    _log.debug("converting back to item list collection")
     return ItemListCollection.from_arrow(table)

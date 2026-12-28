@@ -30,13 +30,12 @@ def task(label: str, args: list[str]):  # pragma: nocover
     Run a task with LensKit task tracking.
     """
     console = stdout_console()
-
-    log = _log.bind(label=label)
+    _log.warning("the task command is an internal-only command for debugging")
 
     with Task(label) as task:
-        log.info("running command %s", " ".join(args))
+        _log.info("running command %s", " ".join(args))
         check_call(args)
 
     if task.system_power is not None:
-        log.info("task consumed %s", metric(task.system_power / 3600, "Wh"))
+        _log.info("task consumed %s", metric(task.system_power / 3600, "Wh"))
     console.print(task)
