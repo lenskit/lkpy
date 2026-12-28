@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
-    Generic,
     Literal,
     Protocol,
     overload,
@@ -37,7 +36,7 @@ from .._container import DataContainer
 from .._items import ItemList
 from ..repr import object_repr
 from ..types import ID, Column
-from ._keys import GenericKey, KL_co, create_key_type, key_dict, key_fields, project_key
+from ._keys import GenericKey, create_key_type, key_dict, key_fields, project_key
 
 if TYPE_CHECKING:
     from .._dataset import Dataset
@@ -45,7 +44,7 @@ if TYPE_CHECKING:
 _log = get_logger(__name__)
 
 
-class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generic-class]
+class ItemListCollection[K: tuple = GenericKey](ABC):
     """
     A collection of item lists.  This protocol defines read access to the
     collection; see :class:`ItemListCollector` for the ability to add new lists.
@@ -97,15 +96,15 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
             Whether or not to index lists by key to facilitate fast lookups.
     """
 
-    _key_class: type[KL_co]
+    _key_class: type[K]
 
-    def __new__(cls, key: type[KL_co] | Sequence[str] | None = None, *, index: bool = True):
+    def __new__(cls, key: type[K] | Sequence[str] | None = None, *, index: bool = True):
         if key is not None and (cls == ItemListCollection or cls == MutableItemListCollection):
             return cls.empty(key, index=index)
         else:
             return super().__new__(cls)
 
-    def __init__(self, key: type[KL_co] | Sequence[str]):
+    def __init__(self, key: type[K] | Sequence[str]):
         if isinstance(key, type):
             self._key_class = key
         else:
@@ -113,18 +112,18 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
 
     @overload
     @staticmethod
-    def empty[K: GenericKey](
-        key: type[K], *, index: bool = True
-    ) -> MutableItemListCollection[K]: ...
+    def empty[Kin: GenericKey](
+        key: type[Kin], *, index: bool = True
+    ) -> MutableItemListCollection[Kin]: ...
     @overload
     @staticmethod
     def empty(
         key: Sequence[str], *, index: bool = True
     ) -> MutableItemListCollection[GenericKey]: ...
     @staticmethod
-    def empty[K: GenericKey](
-        key: type[K] | Sequence[str], *, index: bool = True
-    ) -> MutableItemListCollection[K]:
+    def empty[Kin: GenericKey](
+        key: type[Kin] | Sequence[str], *, index: bool = True
+    ) -> MutableItemListCollection[Kin]:
         """
         Create a new empty, mutable item list collection.
         """
@@ -134,18 +133,18 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
 
     @overload
     @staticmethod
-    def from_dict[K: GenericKey](
-        data: Mapping[GenericKey | ID, ItemList], key: type[K]
-    ) -> ItemListCollection[K]: ...
+    def from_dict[Kin: GenericKey](
+        data: Mapping[GenericKey | ID, ItemList], key: type[Kin]
+    ) -> ItemListCollection[Kin]: ...
     @overload
     @staticmethod
     def from_dict(
         data: Mapping[GenericKey | ID, ItemList], key: Sequence[str] | str | None = None
     ) -> ItemListCollection[GenericKey]: ...
     @staticmethod
-    def from_dict[K: GenericKey](
+    def from_dict[Kin: GenericKey](
         data: Mapping[GenericKey | ID, ItemList],
-        key: type[K] | Sequence[str] | str | None = None,
+        key: type[Kin] | Sequence[str] | str | None = None,
     ) -> ItemListCollection[GenericKey]:
         """
         Create an item list collection from a dictionary.
@@ -389,7 +388,7 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
     ) -> ItemListCollection[GenericKey]: ...
     @overload
     @classmethod
-    def load_parquet[K: GenericKey](
+    def load_parquet(
         cls,
         path: PathLike[str] | list[PathLike[str]],
         key: type[K] | Sequence[Column] | Column,
@@ -397,7 +396,7 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
         layout: Literal["flat"],
     ) -> ItemListCollection[K]: ...
     @classmethod
-    def load_parquet[K: GenericKey](
+    def load_parquet(
         cls,
         path: PathLike[str] | list[PathLike[str]],
         key: type[K] | Sequence[Column] | Column | None = None,
@@ -478,7 +477,7 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
         return key_fields(self.key_type)
 
     @property
-    def key_type(self) -> type[KL_co]:
+    def key_type(self) -> type[K]:
         """
         The type of collection keys.
         """
@@ -550,7 +549,7 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
         return sum(len(il) for il in self.lists())
 
     @abstractmethod
-    def items(self) -> Iterator[tuple[KL_co, ItemList]]:
+    def items(self) -> Iterator[tuple[K, ItemList]]:
         "Iterate over item lists and keys."
         ...
 
@@ -558,18 +557,18 @@ class ItemListCollection(ABC, Generic[KL_co]):  # ruff: ignore[non-pep695-generi
         "Iterate over item lists without keys."
         return (il for (_k, il) in self.items())  # ruff: ignore[incorrect-dict-iterator]
 
-    def keys(self) -> Iterator[KL_co]:
+    def keys(self) -> Iterator[K]:
         "Iterate over keys."
         return (k for (k, _il) in self.items())  # ruff: ignore[incorrect-dict-iterator]
 
     @abstractmethod
     def __len__(self) -> int: ...
 
-    def __iter__(self) -> Iterator[tuple[KL_co, ItemList]]:
+    def __iter__(self) -> Iterator[tuple[K, ItemList]]:
         return self.items()
 
     @abstractmethod
-    def __getitem__(self, pos: int, /) -> tuple[KL_co, ItemList]:
+    def __getitem__(self, pos: int, /) -> tuple[K, ItemList]:
         """
         Get an item list and its key by position.
 

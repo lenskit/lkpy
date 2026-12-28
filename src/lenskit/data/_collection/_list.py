@@ -6,7 +6,7 @@
 
 import warnings
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Any, Generic, overload
+from typing import Any, overload
 
 import pandas as pd
 import pyarrow as pa
@@ -19,12 +19,12 @@ from .._adapt import Column, column_name, normalize_columns
 from .._items import ItemList
 from ..repr import object_repr
 from ._base import ItemListCollection, MutableItemListCollection
-from ._keys import ID, GenericKey, K, Ko, create_key_type, key_dict, key_fields
+from ._keys import ID, GenericKey, create_key_type, key_dict, key_fields
 
 _log = get_logger(__name__)
 
 
-class ListILC(MutableItemListCollection[K], Generic[K]):  # ruff: ignore[non-pep695-generic-class]
+class ListILC[K: tuple[ID, ...] = GenericKey](MutableItemListCollection[K]):
     """
     Mutable item list collection backed by a Python list.
     """
@@ -168,7 +168,9 @@ class ListILC(MutableItemListCollection[K], Generic[K]):  # ruff: ignore[non-pep
         key = self._key_class(*fields, **kwfields)  # type: ignore
         self._add(key, list)
 
-    def add_from(self, other: ItemListCollection[Ko], **fields: ID):
+    def add_from[Ko: tuple[ID, ...] = GenericKey](
+        self, other: ItemListCollection[Ko], **fields: ID
+    ):
         """
         Add all collection from another collection to this collection.  If field
         values are supplied, they are used to supplement or overwrite the keys

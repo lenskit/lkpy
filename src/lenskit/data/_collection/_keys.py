@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import namedtuple
 from collections.abc import Sequence
-from typing import Any, NamedTuple, TypeAlias, TypeVar, overload
+from typing import Any, NamedTuple, overload
 
 from ..types import ID
 
@@ -19,19 +19,7 @@ also be *named* tuples (the Python type system does not allow us to express
 this).
 """
 
-K = TypeVar("K", bound=tuple, default=GenericKey)
-"""
-Fixed key type.
-"""
-Ko = TypeVar("Ko", bound=tuple, default=GenericKey)
-"""
-Fixed key type for an "other" collection.
-"""
-KL_co = TypeVar("KL_co", covariant=True, bound=tuple, default=GenericKey)
-"""
-Covariant key type for key lookup.
-"""
-KeySchema: TypeAlias = type[K] | tuple[str, ...]
+type KeySchema[K: tuple = GenericKey] = type[K] | tuple[str, ...]
 
 
 class UserIDKey(NamedTuple):
@@ -70,10 +58,10 @@ def key_dict(kt: tuple[ID, ...]) -> dict[str, Any]:
 
 
 @overload
-def create_key(kt: type[K], *values: ID) -> K: ...
+def create_key[K: tuple = GenericKey](kt: type[K], *values: ID) -> K: ...
 @overload
 def create_key(kt: Sequence[str], *values: ID) -> GenericKey: ...
-def create_key(kt: type[K] | Sequence[str], *values: ID) -> tuple[Any, ...]:
+def create_key[K: tuple = GenericKey](kt: type[K] | Sequence[str], *values: ID) -> tuple[Any, ...]:
     if isinstance(kt, type):
         return kt(*values)  # type: ignore
     else:
@@ -101,7 +89,7 @@ def _reduce_generic_key(key):
     return create_key, args
 
 
-def project_key(key: tuple, target: type[K]) -> K:
+def project_key[K: tuple = GenericKey](key: tuple, target: type[K]) -> K:
     """
     Project a key onto a subset of its fields.  This is to enable keys to be
     looked up in other collections that are keyed on a subset of their fields,
