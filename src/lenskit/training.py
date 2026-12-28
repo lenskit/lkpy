@@ -18,10 +18,8 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import (
     TYPE_CHECKING,
-    Generic,
     Literal,
     Protocol,
-    TypeVar,
     overload,
     override,
     runtime_checkable,
@@ -40,7 +38,6 @@ from lenskit.random import RNGInput, random_generator
 if TYPE_CHECKING:
     import torch
 
-TCOut = TypeVar("TCOut", default=ItemList)
 _log = get_logger(__name__)
 
 
@@ -263,7 +260,7 @@ class Trainable(Protocol):  # pragma: nocover
         raise NotImplementedError()
 
 
-class UsesTrainer(Component[TCOut], ABC, Trainable, Generic[TCOut]):
+class UsesTrainer[OUT = ItemList](Component[OUT], ABC, Trainable):
     """
     Base class for models that implement :class:`Trainable` via a
     :class:`ModelTrainer`.

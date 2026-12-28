@@ -10,7 +10,7 @@ import math
 from abc import abstractmethod
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Generic, Self, TypeVar
+from typing import Self
 
 import numpy as np
 import structlog
@@ -22,20 +22,16 @@ from lenskit.logging import get_logger, item_progress
 from lenskit.parallel.config import ensure_parallel_init
 from lenskit.training import ModelTrainer, TrainingOptions
 
+from ._base import FlexMFConfigBase, FlexMFScorerBase
 from ._model import FlexMFModel
-
-# hide base import to avoid circular imports
-if TYPE_CHECKING:
-    from ._base import FlexMFConfigBase, FlexMFScorerBase
-
-
-Comp = TypeVar("Comp", bound="FlexMFScorerBase", default="FlexMFScorerBase")
-Cfg = TypeVar("Cfg", bound="FlexMFConfigBase", default="FlexMFConfigBase")
 
 _log = get_logger(__name__)
 
 
-class FlexMFTrainerBase(ModelTrainer, Generic[Comp, Cfg]):
+class FlexMFTrainerBase[
+    Comp: FlexMFScorerBase = FlexMFScorerBase,
+    Cfg: FlexMFConfigBase = FlexMFConfigBase,
+](ModelTrainer):
     """
     Trainer for a FlexMF model.  This class should be inherited by the
     model-specific trainers.
