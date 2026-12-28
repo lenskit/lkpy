@@ -233,9 +233,7 @@ class BatchPipelineRunner:
         if prof is not None:
             prof = prof.multiprocess()
 
-        log = _log.bind(name=pipeline.name, n_queries=queries.count, n_jobs=self.n_jobs)
-
-        log.info("beginning batch run")
+        _log.info("beginning batch run of pipeline %s", pipeline.name)
 
         with (
             batch_warnings(),
@@ -254,7 +252,7 @@ class BatchPipelineRunner:
             timer.stop()
 
             rate_ms = timer.elapsed() / n * 1000
-            log.info("finished running in %s", timer, time_per_query=f"{rate_ms:.1f}ms")
+            _log.info("finished running in %s", timer, time_per_query=f"{rate_ms:.1f}ms")
 
     def _run_results(
         self,
