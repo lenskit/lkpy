@@ -15,7 +15,7 @@ from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from os import PathLike
 from pathlib import Path
-from typing import Any, TypeVar, overload
+from typing import Any, overload
 
 from pydantic_settings import TomlConfigSettingsSource
 
@@ -49,7 +49,6 @@ __all__ = [
     "parse_flag",
 ]
 
-SettingsClass = TypeVar("SettingsClass", bound="LenskitSettings", default="LenskitSettings")
 _log = get_logger(__name__)
 _settings: LenskitSettings | None = None
 _context_settings: ContextVar[LenskitSettings | None] = ContextVar("lenskit.settings", default=None)
@@ -75,9 +74,9 @@ def lenskit_config() -> LenskitSettings:
 @overload
 def configure(cfg_dir: Path | None = None) -> LenskitSettings: ...
 @overload
-def configure(
-    cfg_dir: Path | None = None, *, settings_cls: type[SettingsClass]
-) -> SettingsClass: ...
+def configure[SC: LenskitSettings = LenskitSettings](
+    cfg_dir: Path | None = None, *, settings_cls: type[SC]
+) -> SC: ...
 @overload
 def configure(settings: LenskitSettings, /) -> LenskitSettings: ...
 def configure(
@@ -131,9 +130,9 @@ def configure(
 @overload
 def reconfigure(cfg_dir: Path | None = None) -> AbstractContextManager[LenskitSettings]: ...
 @overload
-def reconfigure(
-    cfg_dir: Path | None = None, *, settings_cls: type[SettingsClass]
-) -> AbstractContextManager[LenskitSettings]: ...
+def reconfigure[SC: LenskitSettings = LenskitSettings](
+    cfg_dir: Path | None = None, *, settings_cls: type[SC]
+) -> AbstractContextManager[SC]: ...
 @overload
 def reconfigure(settings: LenskitSettings, /) -> AbstractContextManager[LenskitSettings]: ...
 @contextmanager
