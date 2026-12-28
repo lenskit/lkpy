@@ -7,6 +7,7 @@ notes in the primary documentation.  Older release notes are on GitHub.
 .. toctree::
     :maxdepth: 1
 
+    2027
     2026
     2025
     Older Versions <https://github.com/lenskit/lkpy/releases>

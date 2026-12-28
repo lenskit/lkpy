@@ -10,27 +10,6 @@ There are no new major paradigm shifts, though — pipelines, datasets, and
 components work as they do in the 2025 series, but with more features, some
 rough corners polished off the interfaces, and hopefully fewer bugs.
 
-.. _2026.7.0:
-
-2026.7.0 (in progress)
-~~~~~~~~~~~~~~~~~~~~~~
-
-Seventh feature release in 2026, with more feature updates and bug fixes.
-
-.. note::
-
-    This work may be deferred to 2027.1.
-
-- Add :attr:`lenskit.metrics.Metric.OPT_DIRECTION` to allow metrics to specify their optimization directions (:issue:`1268`, :pr:`1291`).
-- Add :class:`~lenskit.metrics.SignedNDCG` metric :cite:p:`SignAwareEval` (:pr:`1273` by :user:`goldtan`).
-- 🐞 Fixed bug in :class:`~lenskit.metrics.RankBiasedEntropy` that incorrectly aggregates weights for unknown items (:pr:`1296` by :user:`Zephyr4772`).
-- Add configurable tuning metrics.  ``search.metric`` can be a metric class name
-  (with ``NDCG@5`` as shorthand for ``n=5``), a ``module:Class`` path, or a table with a
-  ``name`` and metric options, such as ``{ name = "RBP", patience = 0.5 }``.  The tuner
-  now uses the metric's ``OPT_DIRECTION`` to decide whether to minimize or maximize it
-  (:issue:`1255`, :pr:`1287`).
-- :class:`~lenskit.data.DatasetBuilder` now supports Polars data frames (:issue:`1230`, :pr:`1247` by :user:`appleweiping`).
-
 .. _2026.6.0:
 
 2026.6.0

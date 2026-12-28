@@ -1,0 +1,30 @@
+2027 Releases
+=============
+
+2027 builds on the foundation of :ref:`2026 <2026>`.  Its breaking changes are
+relatively minor.
+
+2027 Breaking Changes
+---------------------
+
+- Remove support for Python 3.12.
+- Update minimum versions of NumPy (2.2), SciPy (1.15), pandas (2.3), and scikit-learn (1.6).
+
+.. _2027.1.0:
+
+2027.1 (in progress)
+--------------------
+
+See `milestone 2027.1.0`_ for the full list of issues and pull requests in this release.
+
+- Add :attr:`lenskit.metrics.Metric.OPT_DIRECTION` to allow metrics to specify their optimization directions (:issue:`1268`, :pr:`1291`).
+- Add :class:`~lenskit.metrics.SignedNDCG` metric :cite:p:`SignAwareEval` (:pr:`1273` by :user:`goldtan`).
+- 🐞 Fixed bug in :class:`~lenskit.metrics.RankBiasedEntropy` that incorrectly aggregates weights for unknown items (:pr:`1296` by :user:`Zephyr4772`).
+- Add configurable tuning metrics.  ``search.metric`` can be a metric class name
+  (with ``NDCG@5`` as shorthand for ``n=5``), a ``module:Class`` path, or a table with a
+  ``name`` and metric options, such as ``{ name = "RBP", patience = 0.5 }``.  The tuner
+  now uses the metric's ``OPT_DIRECTION`` to decide whether to minimize or maximize it
+  (:issue:`1255`, :pr:`1287`).
+- :class:`~lenskit.data.DatasetBuilder` now supports Polars data frames (:issue:`1230`, :pr:`1247` by :user:`appleweiping`).
+
+.. _milestone 2027.1.0: https://github.com/lenskit/lkpy/milestone/21
