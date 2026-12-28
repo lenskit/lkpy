@@ -17,6 +17,7 @@ from pydantic import JsonValue
 from lenskit.schemas.tuning import TuningSpec
 
 from .._base import TuneResults
+from .._measure import metric_label
 from .point import SearchPoint
 
 
@@ -43,6 +44,7 @@ class OptunaTuneResults(TuneResults):
         if not self.iterative:
             return
 
+        metric = metric_label(self.spec.search)
         for n, trial in enumerate(self.study.trials):
             if trial.state == TrialState.FAIL:
                 continue
@@ -51,7 +53,7 @@ class OptunaTuneResults(TuneResults):
                 out_row = {
                     "trial": n,
                     "epoch": i,
-                    self.spec.search.metric: trial.intermediate_values.get(i),
+                    metric: trial.intermediate_values.get(i),
                 }
                 yield out_row
 
@@ -78,19 +80,19 @@ class OptunaTuneResults(TuneResults):
     def _trial_result(
         self, trial: FrozenTrial, *, include_config: bool = True
     ) -> dict[str, JsonValue]:
-        assert self.spec.search.metric is not None
+        metric = metric_label(self.spec.search)
         result: dict[str, JsonValue]
 
         if self.iterative:
             epoch = self._best_epoch(trial)
             result = {
-                self.spec.search.metric: trial.intermediate_values[epoch],
+                metric: trial.intermediate_values[epoch],
                 "epochs": epoch + 1,
                 "attempted_epochs": len(trial.intermediate_values),
                 "final_metric": trial.value,
             }
         else:
-            result = {self.spec.search.metric: trial.value}
+            result = {metric: trial.value}
 
         if include_config:
             result["params"] = trial.params

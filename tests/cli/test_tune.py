@@ -47,7 +47,7 @@ class StopBeforeTraining(Exception):
 
 def tuned_metric(
     monkeypatch: MonkeyPatch, out: Path, spec: Path, *args: str, settings: dict | None = None
-) -> str | None:
+) -> str:
     """
     Run ``lenskit tune``, stopping before it loads data or trains, and return the tuner's metric.
     """
@@ -58,7 +58,7 @@ def tuned_metric(
 
     class SetupOnlyTuner(tuning.PipelineTuner):
         def set_data(self, *_args, **_kwargs):
-            seen["metric"] = self.spec.search.metric
+            seen["metric"] = self.metric
             raise StopBeforeTraining()
 
     monkeypatch.setattr(tuning, "PipelineTuner", SetupOnlyTuner)

@@ -18,6 +18,7 @@ import click
 from humanize import metric as human_metric
 from humanize import precisedelta
 
+from lenskit.config import lenskit_config
 from lenskit.logging import get_logger, stdout_console
 from lenskit.schemas.tuning import ErrorAction
 from lenskit.tuning import TuningSpec
@@ -106,6 +107,12 @@ def tune(
     if on_error is not None:
         spec.search.error_action = on_error
 
+    # set the RBP default first, since the tuner builds its metric when created
+    defaults = lenskit_config().tuning.defaults
+    if spec.search.metric is None and (defaults is None or defaults.metric is None):
+        _log.info("no metric configured, optimizing RBP")
+        spec.search.metric = "RBP"
+
     out.mkdir(exist_ok=True, parents=True)
 
     # set up the tuning controller
@@ -130,11 +137,6 @@ def tune(
         from lenskit.tuning import PipelineTuner
 
         controller = PipelineTuner(spec, out)
-
-    # after the tuner merges global defaults, so they take precedence over RBP
-    if controller.spec.search.metric is None:
-        _log.info("no metric configured, optimizing RBP")
-        controller.spec.search.metric = "RBP"
 
     if job_limit is not None:
         controller.settings.jobs = job_limit
