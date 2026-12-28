@@ -37,15 +37,15 @@ outputs:
         - python >=${{ python_min }}
         - typing-extensions ~=4.12
         - pyarrow >=20
-        - pandas >=2.0,<4
-        - numpy >=2.0,<3
-        - scipy >=1.13,<2
+        - pandas >=2.3,<4
+        - numpy >=2.2,<3
+        - scipy >=1.15,<2
         - pytorch >=2.4,<3
         - threadpoolctl >=3.0
         - backports.zstd >=1.0
         - structlog >=23.2
         - rich >=13.5
-        - pyzmq >=26
+        - pyzmq >=27
         - click ~=8.1
         - requests ~=2.28
         - psutil >=6
@@ -96,7 +96,7 @@ outputs:
       run:
         - python >=${{ python_min }}
         - ${{ pin_subpackage('lenskit') }}
-        - scikit-learn ~=1.5
+        - scikit-learn ~=1.6
     tests:
       - python:
           imports:
