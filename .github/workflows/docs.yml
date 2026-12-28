@@ -152,10 +152,6 @@ jobs:
             !data/*.zip
           key: test-doc-mldata
 
-      - name: Download ML data
-        run: |
-          coverage run --source=src/lenskit -m lenskit data fetch -D data --movielens ml-1m ml-10m ml-20m
-
       - name: 📕 Validate code examples
         run: |
           sphinx-build -b doctest docs build/doc
