@@ -10,6 +10,10 @@ There are no new major paradigm shifts, though — pipelines, datasets, and
 components work as they do in the 2025 series, but with more features, some
 rough corners polished off the interfaces, and hopefully fewer bugs.
 
+.. _2026.6.1:
+
+- Fixed a bug where the ``"continue"`` option for tuning only applied to parallel Optuna tuning, not sequential runs (:pr:`1306` by :user:`samiravaez`).
+
 .. _2026.6.0:
 
 2026.6.0
