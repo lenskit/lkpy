@@ -9,6 +9,7 @@ relatively minor.
 
 - Remove support for Python 3.12.
 - Update minimum versions of NumPy (2.2), SciPy (1.15), pandas (2.3), and scikit-learn (1.6).
+- Removed the ``lenskit data fetch`` command.
 
 .. _2027.1.0:
 
