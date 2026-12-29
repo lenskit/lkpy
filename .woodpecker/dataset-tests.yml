@@ -33,7 +33,9 @@ steps:
 
   - name: upload UV cache
     image: codeberg.org/mdekstrand/woodpecker-cache:v1
-    pull: true
+    when:
+      event:
+        - push
     settings:
       rsync-password:
         from_secret: cache-password
