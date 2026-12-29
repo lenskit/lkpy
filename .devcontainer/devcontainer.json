@@ -1,11 +1,10 @@
-// For format details, see https://aka.ms/devcontainer.json. For config options, see the
-// README at: https://github.com/devcontainers/templates/tree/main/src/debian
 {
   "name": "LensKit",
-  "image": "mcr.microsoft.com/devcontainers/base:trixie",
+  "build": {
+    "dockerfile": "Dockerfile",
+  },
   "features": {
     "ghcr.io/devcontainers/features/rust:1": {},
-    "ghcr.io/devcontainers-extra/features/uv:1": {},
     "ghcr.io/devcontainers/features/github-cli:1": {},
   },
   // put the Python environment inside the container
