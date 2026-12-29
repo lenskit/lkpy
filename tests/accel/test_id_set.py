@@ -198,3 +198,32 @@ def test_incremental_binary_against_set(dtype, batches):
         expected.update(batch)
         assert len(ids) == len(expected)
     assert set(ids.id_array().to_pylist()) == expected
+
+
+def test_reentrant_reads_during_arrow_import():
+    ids = _data_accel.IDSet()
+    ids.add(pa.array([1]))
+
+    class ReentrantArray:
+        def __arrow_c_array__(self, requested_schema=None):
+            # The set is borrowed for mutation until the import finishes.
+            with raises(RuntimeError, match="borrow"):
+                len(ids)
+            with raises(RuntimeError, match="borrow"):
+                ids.id_array()
+            return pa.array([1, 2]).__arrow_c_array__(requested_schema)
+
+    ids.add(ReentrantArray())
+    assert len(ids) == 2
+    assert set(ids.id_array().to_pylist()) == {1, 2}
+
+
+@mark.parametrize("first, other", [("a", b"a"), (b"a", "a")])
+def test_reject_mixed_text_and_bytes_without_mutation(first, other):
+    ids = _data_accel.IDSet()
+    ids.add(pa.array([first]))
+    with raises(TypeError, match="incompatible ID type"):
+        ids.add(pa.array([other]))
+    assert ids.id_array().to_pylist() == [first]
+    ids.add(pa.array([first, first + first]))
+    assert set(ids.id_array().to_pylist()) == {first, first + first}

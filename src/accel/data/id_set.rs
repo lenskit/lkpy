@@ -285,7 +285,49 @@ impl IDSet {
 
 #[cfg(test)]
 mod tests {
-    use super::fits_i32_offsets;
+    use super::{ArrowSet, BinarySet, DataType, NullArray, StringSet, fits_i32_offsets};
+
+    // Only make_set constructs these in production. Check its internal type
+    // invariant at both insertion and export without exposing invalid sets to Python.
+    #[test]
+    #[should_panic(expected = "StringSet initialized with non-string type")]
+    fn string_set_rejects_binary_storage_on_add() {
+        let mut set = StringSet {
+            data_type: DataType::Binary,
+            values: Default::default(),
+        };
+        set.add(&NullArray::new(0));
+    }
+
+    #[test]
+    #[should_panic(expected = "StringSet initialized with non-string type")]
+    fn string_set_rejects_binary_storage_on_export() {
+        let set = StringSet {
+            data_type: DataType::Binary,
+            values: Default::default(),
+        };
+        let _ = set.id_array();
+    }
+
+    #[test]
+    #[should_panic(expected = "BinarySet initialized with non-binary type")]
+    fn binary_set_rejects_string_storage_on_add() {
+        let mut set = BinarySet {
+            data_type: DataType::Utf8,
+            values: Default::default(),
+        };
+        set.add(&NullArray::new(0));
+    }
+
+    #[test]
+    #[should_panic(expected = "BinarySet initialized with non-binary type")]
+    fn binary_set_rejects_string_storage_on_export() {
+        let set = BinarySet {
+            data_type: DataType::Utf8,
+            values: Default::default(),
+        };
+        let _ = set.id_array();
+    }
 
     #[test]
     fn test_i32_offset_boundary() {
