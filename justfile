@@ -93,5 +93,9 @@ ci-prepare:
     ./scripts/ci/prepare.sh
 
 [group("ci")]
-ci-run name: ci-prepare
+ci-cleanup:
+    ./scripts/ci/cleanup.sh
+
+[group("ci")]
+ci-run name: ci-prepare && ci-cleanup
     ./scripts/ci/{{ name }}.sh
