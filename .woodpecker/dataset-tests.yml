@@ -8,6 +8,14 @@ labels:
   backend: docker
 
 steps:
+  - name: fetch UV cache
+    image: codeberg.org/mdekstrand/woodpecker-cache:v1
+    pull: true
+    settings:
+      path: $HOME/.cache/uv
+      cache-url: rsync://borg.home.mde.one/lenskit-caches-public/dataset/uv
+      action: download
+
   - name: build and run tests
     image: codeberg.org/mdekstrand/woodpecker-just:v1-f44-rust
     pull: true
@@ -22,3 +30,13 @@ steps:
         - coverage.xml
       token:
         from_secret: codecov-token
+
+  - name: upload UV cache
+    image: codeberg.org/mdekstrand/woodpecker-cache:v1
+    pull: true
+    settings:
+      rsync-password:
+        from_secret: cache-password
+      path: $HOME/.cache/uv
+      cache-url: rsync://lenskit-ci@borg.home.mde.one/lenskit-caches/dataset/uv
+      action: upload
