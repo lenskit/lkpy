@@ -101,7 +101,13 @@ class PipelineTuner(BasePipelineTuner):
                             pb.update()
             else:
                 for trial_no in range(npts):
-                    self._run_trial(study)
+                    try:
+                        self._run_trial(study)
+                    except Exception as exc:
+                        _log.error("tuning trial failed", exc_info=exc)
+                        if self.spec.search.error_action == "abort":
+                            raise
+
                     pb.update()
 
     def _run_trial(self, study: Study, *, nested_pool: bool = False):
