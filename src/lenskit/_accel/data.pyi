@@ -83,6 +83,16 @@ class IDIndex:
     def id_array(self) -> pa.Array: ...
     def __len__(self) -> int: ...
 
+class IDSet:
+    """A set of IDs stored in the native type of the first nonempty Arrow array."""
+
+    def __init__(self): ...
+    def add(self, ids: pa.Array) -> None:
+        """Add IDs of the same Arrow type; empty arrays do not select a type."""
+    def __len__(self) -> int: ...
+    def id_array(self) -> pa.Array:
+        """Return the unordered contents, or an empty null array if uninitialized."""
+
 class TableDedup:
     def __init__(
         self,

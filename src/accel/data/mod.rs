@@ -19,6 +19,7 @@ use sha1::{Digest, Sha1};
 mod cooc;
 mod coordinates;
 mod dedup;
+mod id_set;
 mod ids;
 mod index;
 mod pairs;
@@ -30,6 +31,7 @@ mod sorting;
 mod transpose;
 
 pub use coordinates::CoordinateTable;
+pub use id_set::IDSet;
 pub use index::IDIndex;
 
 #[pymodule(name = "data")]
@@ -38,6 +40,8 @@ pub mod pymod {
     use super::CoordinateTable;
     #[pymodule_export]
     use super::IDIndex;
+    #[pymodule_export]
+    use super::IDSet;
     #[pymodule_export]
     use super::dedup::TableDedup;
 
