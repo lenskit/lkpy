@@ -19,7 +19,7 @@ from ._common import RecPipelineBuilder, predict_pipeline, topn_pipeline
 from ._diagram import MermaidDiagrammer
 from ._hooks import ComponentInputHook
 from ._impl import CloneMethod, Pipeline
-from ._profiling import PipelineProfiler, ProfileSink
+from ._profiling import PipelineProfiler, ProfileFormat, ProfileSink
 from ._state import PipelineState
 from .components import (
     Component,
@@ -46,6 +46,7 @@ __all__ = [
     "PipelineProfiler",
     "PipelineState",
     "PipelineWarning",
+    "ProfileFormat",
     "ProfileSink",
     "RecPipelineBuilder",
     "predict_pipeline",
