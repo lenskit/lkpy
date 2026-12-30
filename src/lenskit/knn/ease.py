@@ -99,27 +99,26 @@ class EASEScorer(Component[ItemList], Trainable):
 
         n_items = data.item_count
         rates = data.interactions()
-        log = _log.bind(n_items=n_items)
-        log.info("training EASE model")
+        _log.info("training EASE model on %d items", n_items)
 
-        log.debug("computing co-occurrance matrix")
+        _log.debug("computing co-occurrance matrix")
         timer = Stopwatch()
         cooc = rates.co_occurrences("item", include_self=True, dense=True)
 
         nbytes = cooc.nbytes
-        log.info("computed co-occurances in %s (%s)", timer, naturalsize(nbytes))
+        _log.info("computed co-occurances in %s (%s)", timer, naturalsize(nbytes))
 
-        log.debug("adding regularization term")
+        _log.debug("adding regularization term")
         di = np.diag_indices(n_items)
         cooc[di] += self.config.regularization
 
-        log.debug("inverting Gram-matrix")
+        _log.debug("inverting Gram-matrix")
         timer = Stopwatch()
         mat = None
         # first try Torch solver, unless SciPy is requested
         if solver != "scipy":
             dev = options.configured_device(gpu_default=True)
-            log.info("trying to solve with PyTorch on %s", dev)
+            _log.info("trying to solve with PyTorch on %s", dev)
             try:
                 mat = _chol_invert_torch(
                     cooc,
@@ -137,30 +136,28 @@ class EASEScorer(Component[ItemList], Trainable):
         if mat is None:
             if Version(scipy.__version__) < MIN_SCIPY_VERSION:
                 raise RuntimeError("SciPy solver requires SciPy 1.17 or later")
-            log.info("trying to solve with SciPy")
+            _log.info("trying to solve with SciPy")
             mat = _chol_invert_scipy(cooc)
-        log.info("inverted co-occurrance matrix in %s", timer)
+        _log.info("inverted co-occurrance matrix in %s", timer)
 
         # divide cells by column's diagonal entry
         mat /= -np.diag(mat).reshape(1, -1)
         mat[di] = 0
 
-        log.info("finished training EASE for %d items", n_items)
+        _log.info("finished training EASE for %d items", n_items)
         self.items = data.items
         self.weights = mat
 
     def __call__(self, query: RecQuery, items: ItemList) -> ItemList:
-        log = _log.bind(user=query.user_id)
-
         q_items = query.query_items
         if q_items is None:
-            log.debug("no history items, cannot score")
+            _log.debug("%s: no history items, cannot score", query.label)
             return ItemList(items, score=np.nan)
 
         q_inos = q_items.numbers(vocabulary=self.items, missing="negative")
         q_ok = q_inos >= 0
         if not np.any(q_ok):
-            log.debug("no usable history items, cannot score")
+            _log.debug("%s: no usable history items, cannot score", query.label)
             return ItemList(items, score=np.nan)
         q_good = q_inos[q_ok]
 
@@ -172,7 +169,7 @@ class EASEScorer(Component[ItemList], Trainable):
         q_vec = np.zeros(N, dtype=np.float32)
         q_vec[q_good] = 1.0
 
-        _log.debug("multiplying matrix for %d items", np.sum(q_ok))
+        _log.debug("%s: multiplying matrix for %d items", query.label, np.sum(q_ok))
         scores = q_vec @ self.weights
         assert scores.shape == (N,)
 

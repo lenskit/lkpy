@@ -33,7 +33,7 @@ from lenskit import _accel
 from lenskit.data import Dataset, FeedbackType, ItemList, QueryInput, RecQuery, Vocabulary
 from lenskit.data.matrix import SparseRowArray
 from lenskit.diagnostics import DataWarning
-from lenskit.logging import Stopwatch, get_logger, item_progress, trace
+from lenskit.logging import Stopwatch, batchable_warning, get_logger, item_progress, trace
 from lenskit.logging._resource import cur_memory, max_memory
 from lenskit.parallel import ensure_parallel_init, run_accel_task
 from lenskit.pipeline import Component
@@ -157,33 +157,33 @@ class ItemKNNScorer(Component[ItemList], Trainable):
                 (user,item,rating) data for computing item similarities.
         """
         ensure_parallel_init()
-        log = _log.bind(n_items=data.item_count, feedback=self.config.feedback)
         # Training proceeds in 2 steps:
         # 1. Normalize item vectors to be mean-centered and unit-normalized
         # 2. Compute similarities with pairwise dot products
         timer = Stopwatch()
-        log.info("beginning IKNN training")
+        _log.info("beginning IKNN training for %d items", data.item_count)
 
         field = "rating" if self.config.explicit else None
         rmat = data.interactions().matrix().scipy(field, layout="coo").astype(np.float32)
         n_rows, n_items = rmat.shape
-        log.info(
-            "[%s] made sparse matrix",
+        _log.info(
+            "[%s] made sparse matrix for %d users (%d ratings of %d items)",
             timer,
-            n_ratings=rmat.nnz,
-            n_rows=rmat.shape[0],
+            n_rows,
+            rmat.nnz,
+            n_items,
         )
 
-        rmat, means = self._center_ratings(log, timer, rmat)
-        rmat = self._normalize_rows(log, timer, rmat)
+        rmat, means = self._center_ratings(timer, rmat)
+        rmat = self._normalize_rows(timer, rmat)
 
         # convert matrix & its transpose to Arrow for Rust computation
         ui_mat = SparseRowArray.from_scipy(rmat.tocsr())
         iu_mat = SparseRowArray.from_scipy(rmat.T.tocsr())
         del rmat
-        log.debug("[%s] prepared working matrices, memory use %s", timer, max_memory())
+        _log.debug("[%s] prepared working matrices, memory use %s", timer, max_memory())
 
-        log.info("[%s] computing similarity matrix", timer)
+        _log.info("[%s] computing similarity matrix", timer)
         with item_progress("Neighborhoods", total=n_items) as pb:
             smat = run_accel_task(
                 _accel.knn.compute_similarities(
@@ -195,19 +195,19 @@ class ItemKNNScorer(Component[ItemList], Trainable):
                 ),
                 progress=pb,
             )
-        log.debug("[%s] computed, memory use %s", timer, max_memory())
+        _log.debug("[%s] computed matrix, memory use %s", timer, max_memory())
         assert isinstance(smat, list)
         smat = pa.chunked_array(smat)
         smat = smat.combine_chunks()
         assert pa.types.is_large_list(smat.type)
         smat = SparseRowArray.from_array(smat)
         gc.collect()
-        log.debug(
+        _log.debug(
             "[%s] combined chunks, memory use %s (peak %s)", timer, cur_memory(), max_memory()
         )
         lengths = np.diff(smat.offsets)
 
-        log.info(
+        _log.info(
             "[%s] found neighborhoods for %d of %d items",
             timer,
             np.sum(lengths > 0),
@@ -215,7 +215,7 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         )
 
         assert smat.values is not None
-        log.info("[%s] computed %d neighbor pairs", timer, len(smat.values))
+        _log.info("[%s] computed %d neighbor pairs", timer, len(smat.values))
         assert smat.offsets[-1].as_py() == len(smat.values), (
             f"{smat.offsets[-1]} != {len(smat.values)}"
         )
@@ -224,10 +224,10 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         self.item_means = np.asarray(means)
         self.item_counts = np.diff(smat.offsets.to_numpy())
         self.sim_matrix = smat
-        log.debug("[%s] done, memory use %s", timer, max_memory())
+        _log.debug("[%s] done, memory use %s", timer, max_memory())
 
     def _center_ratings(
-        self, log, timer, rmat: coo_array
+        self, timer, rmat: coo_array
     ) -> tuple[coo_array | csc_array, np.ndarray | None]:
         if self.config.explicit:
             trmat = rmat.tocsc()
@@ -241,22 +241,22 @@ class ItemKNNScorer(Component[ItemList], Trainable):
             else:
                 trmat.data = trmat.data - np.repeat(means, counts)
             if np.allclose(trmat.data, 0.0):
-                log.warning("normalized ratings are zero, centering is not recommended")
+                _log.warning("normalized ratings are zero, centering is not recommended")
                 warnings.warn(
                     "Ratings seem to have the same value, centering is not recommended.",
                     DataWarning,
                 )
-            log.debug("[%s] centered, memory use %s", timer, max_memory())
+            _log.debug("[%s] centered, memory use %s", timer, max_memory())
             return trmat, means
         else:
             return rmat, None
 
-    def _normalize_rows(self, log, timer, rmat: coo_array | csc_array) -> coo_array:
+    def _normalize_rows(self, timer, rmat: coo_array | csc_array) -> coo_array:
         norms = spla.norm(rmat, 2, axis=0)
         # clamp small values to avoid divide by 0 (only appear when an entry is all 0)
         cmat = rmat / np.maximum(norms, np.finfo("f4").smallest_normal)
         assert cmat.shape == rmat.shape
-        log.debug("[%s] normalized, memory use %s", timer, max_memory())
+        _log.debug("[%s] normalized, memory use %s", timer, max_memory())
         return cmat.astype(np.float32)
 
     @override
@@ -269,16 +269,18 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         # there just means it found nothing for this user — usually an unknown user.
         query_supplied = isinstance(query, RecQuery)
         query = RecQuery.create(query)
-        log = _log.bind(user_id=query.user_id, n_items=len(items))
-        trace(log, "beginning prediction")
+        trace(_log, "beginning prediction for %s", query.label)
 
         ratings = query.query_items
         if ratings is None or len(ratings) == 0:
             if ratings is None and not query_supplied:
-                log.warning(
-                    "no query items, did you omit a history component?", _batch=MISSING_HISTORY_KEY
+                batchable_warning(
+                    _log,
+                    MISSING_HISTORY_KEY,
+                    "no query items for %s, did you omit a history component?",
+                    query.label,
                 )
-            log.debug("user has no history, returning")
+            _log.debug("%s has no history, returning", query.label)
             return ItemList(items, scores=np.nan)
 
         # set up rating array
@@ -288,13 +290,19 @@ class ItemKNNScorer(Component[ItemList], Trainable):
         ri_arr = pa.array(ri_nums, mask=~ri_mask, type=pa.int32())
         n_invalid = ri_arr.null_count
         n_valid = len(ratings) - n_invalid
-        trace(log, "%d of %d rated items in model", n_valid, len(ratings))
+        trace(_log, "%s: %d of %d rated items in model", query.label, n_valid, len(ratings))
 
         # convert target item information
         ti_nums = items.numbers(vocabulary=self.items, missing="negative")
         ti_mask = ti_nums >= 0
         ti_arr = pa.array(ti_nums, mask=~ti_mask, type=pa.int32())
-        trace(log, "attempting to score %d of %d items", len(items) - ti_arr.null_count, len(items))
+        trace(
+            _log,
+            "%s: attempting to score %d of %d items",
+            query.label,
+            len(items) - ti_arr.null_count,
+            len(items),
+        )
 
         if self.config.explicit:
             ri_vals = ratings.field("rating", "numpy")
@@ -324,8 +332,9 @@ class ItemKNNScorer(Component[ItemList], Trainable):
             )
             scores = scores.to_numpy(zero_copy_only=False, writable=True)
 
-        log.debug(
-            "scored %d items",
+        _log.debug(
+            "%s: scored %d items",
+            query.label,
             int(np.isfinite(scores).sum()),
         )
 

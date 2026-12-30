@@ -16,7 +16,7 @@ from scipy.sparse import csr_array
 from lenskit._accel import knn as _slim_accel
 from lenskit.data import Dataset, ItemList, RecQuery, Vocabulary
 from lenskit.data.matrix import SparseRowArray
-from lenskit.logging import Stopwatch, get_logger, item_progress
+from lenskit.logging import Stopwatch, batchable_warning, get_logger, item_progress
 from lenskit.parallel import ensure_parallel_init, run_accel_task
 from lenskit.pipeline.components import Component
 from lenskit.training import Trainable, TrainingOptions
@@ -121,13 +121,12 @@ class SLIMScorer(Component, Trainable):
 
     def __call__(self, query: RecQuery, items: ItemList) -> ItemList:
         u_items = query.query_items
-        log = _log.bind(user_id=query.user_id)
         if u_items is None:
-            log.warning("no user history available", _batch=MISSING_HISTORY_KEY)
+            batchable_warning(_log, MISSING_HISTORY_KEY, "no history available for %s", query.label)
             return ItemList(items, scores=np.nan)
 
         if len(u_items) == 0:
-            _log.debug("user %s has no history", query.user_id)
+            _log.debug("%s has no history", query.label)
             return ItemList(items, scores=np.nan)
 
         # get user item numbers
