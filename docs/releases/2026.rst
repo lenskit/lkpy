@@ -10,6 +10,14 @@ There are no new major paradigm shifts, though — pipelines, datasets, and
 components work as they do in the 2025 series, but with more features, some
 rough corners polished off the interfaces, and hopefully fewer bugs.
 
+.. _2026.6.1:
+
+Bug-fix release for 2026.6.0.  See merged PRs in `milestone 2026.6.1`_.
+
+- Fixed a bug where the ``"continue"`` option for tuning only applied to parallel Optuna tuning, not sequential runs (:pr:`1306` by :user:`samiravaez`).
+
+.. _milestone 2026.6.1: https://github.com/lenskit/lkpy/milestone/33
+
 .. _2026.6.0:
 
 2026.6.0
