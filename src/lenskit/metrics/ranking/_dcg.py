@@ -92,13 +92,12 @@ class NDCG(ListMetric, RankingMetricBase):
         self,
         n: int | None = None,
         *,
-        k: int | None = None,
         weight: RankWeight = LogRankWeight(),
         discount: Discount | None = None,
         gain: str | None = None,
         _clip_negative: bool = True,
     ):
-        super().__init__(n, k=k)
+        super().__init__(n)
         self.weight = weight
         self.discount = discount
         if discount is not None:
@@ -195,11 +194,10 @@ class SignedNDCG(NDCG):
         n: int | None = None,
         *,
         gain: str,
-        k: int | None = None,
         weight: RankWeight = LogRankWeight(),
         discount: Discount | None = None,
     ):
-        super().__init__(n, k=k, weight=weight, discount=discount, gain=gain, _clip_negative=False)
+        super().__init__(n, weight=weight, discount=discount, gain=gain, _clip_negative=False)
 
     @property
     def label(self):
@@ -254,12 +252,11 @@ class DCG(ListMetric, RankingMetricBase):
         self,
         n: int | None = None,
         *,
-        k: int | None = None,
         weight: RankWeight = LogRankWeight(),
         discount: Discount | None = None,
         gain: str | None = None,
     ):
-        super().__init__(n, k=k)
+        super().__init__(n)
         self.weight = weight
         self.discount = discount
         if discount is not None:
