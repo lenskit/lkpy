@@ -45,7 +45,6 @@ class RichProgress(Progress):
     Progress bark backed by Rich.
     """
 
-    label: str
     logger: structlog.stdlib.BoundLogger
     _field_format: str | None = None
     _task: TaskID | None = None
@@ -62,8 +61,6 @@ class RichProgress(Progress):
 
         self.label = label
         self.total = total
-
-        self.logger = _log.bind(label=label, uuid=str(self.uuid))
 
         self._task = self._install()
 
@@ -118,7 +115,7 @@ class RichProgress(Progress):
 
     def _install(self) -> TaskID | None:
         global _progress
-        self.logger.debug("installing progress bar")
+        _log.debug("installing progress bar")
         live = get_live()
         if live is None:
             return None
@@ -150,7 +147,7 @@ class RichProgress(Progress):
         if self._task is None:
             return
 
-        self.logger.debug("uninstalling progress bar")
+        _log.debug("uninstalling progress bar")
 
         with _pb_lock:
             _progress.remove_task(self._task)

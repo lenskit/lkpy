@@ -300,11 +300,10 @@ class Task(BaseModel, extra="allow"):
         if self._reset_hwm:
             reset_linux_hwm()
 
-        log = _log.bind(task_id=self.task_id)
         self._initial_meter = ResourceMeasurement.current()
         self.start_time = self._initial_meter.wall_time
         self.status = TaskStatus.RUNNING
-        log.debug("beginning task")
+        _log.debug("beginning task %s", self.task_id)
         self._save()
 
         if self.parent_id:
@@ -313,9 +312,9 @@ class Task(BaseModel, extra="allow"):
                 if cur.task_id == self.parent_id:
                     cur.add_subtask(self)
                 else:
-                    log.warning("active task is not parent")
+                    _log.warning("active task is not parent")
             else:
-                log.debug("have a task but no parent")
+                _log.debug("have a task but no parent")
 
         _task_stack().append(self)
         if self._save_file:
@@ -328,10 +327,9 @@ class Task(BaseModel, extra="allow"):
         """
         Finish the task.
         """
-        log = _log.bind(task_id=str(self.task_id), label=self.label)
         tasks = _task_stack()
         if tasks[-1] is not self:
-            log.warning("attempted to finish non-active task")
+            _log.warning("attempted to finish non-active task %s", self.task_id)
             tasks.remove(self)
         else:
             tasks.pop()
@@ -346,7 +344,9 @@ class Task(BaseModel, extra="allow"):
             self._final_meter = self.update_resources()
             self.finish_time = self._final_meter.wall_time
             self.status = status
-            log.debug("finished task", time=self.duration, cpu=self.cpu_time)
+            _log.debug(
+                "finished task %s in %.2fs (%.2fs CPU)", self.task_id, self.duration, self.cpu_time
+            )
             self._save()
 
     def update(self):
@@ -367,7 +367,7 @@ class Task(BaseModel, extra="allow"):
         """
         Add or update a subtask.
         """
-        _log.debug("adding subtask", task=task.model_dump())
+        _log.debug("adding subtask %s", task.task_id)
         with self._lock:
             if self._subtask_index is None:
                 self._subtask_index = {t.task_id: t for t in self.subtasks}
@@ -413,15 +413,14 @@ class Task(BaseModel, extra="allow"):
         exc_value: BaseException | None,
         traceback: object,
     ):
-        log = _log.bind(task_id=str(self.task_id), label=self.label)
         if exc_type is None:
             status = TaskStatus.FINISHED
         elif issubclass(exc_type, KeyboardInterrupt):
             status = TaskStatus.CANCELLED
-            log.debug("task cancelled")
+            _log.debug("task %s cancelled", self.task_id)
         else:
             status = TaskStatus.FAILED
-            log.debug("task failed: %s", exc_value)
+            _log.debug("task %s failed: %s", self.task_id, exc_value)
 
         self.finish(status)
 
@@ -460,31 +459,34 @@ def measure_power(
 
 
 def _get_prometheus_metric(url: str, query: str, time_ms: int) -> float | None:
-    log = _log.bind(url=url, query=query)
     try:
         res = requests.get(url, {"query": query}).json()
-    except Exception as e:
+    except Exception as e:  # ruff: ignore[blind-except]
         if _prom_warning_latch.latch():
-            log.warning("Prometheus query error", exc_info=e)
+            _log.warning("Prometheus query failed", exc_info=e)
+            _log.info("Prometheus URL: %s", url)
+            _log.info("failing query was: %s", query)
         else:
-            log.debug("Prometheus query error (repeat)", exc_info=e)
+            _log.debug("Prometheus query failed (repeat)", exc_info=e)
         return None
 
-    log.debug("received response", response=res)
+    _log.debug("received response", response=res)
     if res["status"] == "error":
         if _prom_warning_latch.latch():
-            log.error("Prometheus query error: %s", res["error"], type=res["errorType"])
+            _log.error("Prometheus query error: %s", res["error"], type=res["errorType"])
+            _log.info("Prometheus URL: %s", url)
+            _log.info("failing query was: %s", query)
         else:
-            log.debug("Prometheus query error (repeat): %s", res["error"], type=res["errorType"])
+            _log.debug("Prometheus query error (repeat): %s", res["error"], type=res["errorType"])
         return None
 
     _prom_warning_latch.reset()
     results = res["data"]["result"]
     if len(results) == 0:
-        log.debug("Prometheus query returned no results")
+        _log.debug("Prometheus query returned no results")
         return None
     elif len(results) > 1:
-        log.error("Prometheus query returned %d results, expected 1", len(results))
+        _log.error("Prometheus query returned %d results, expected 1", len(results))
 
     _time, val = results[0]["value"]
     return float(val)
