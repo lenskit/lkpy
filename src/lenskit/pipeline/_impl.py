@@ -339,7 +339,6 @@ class Pipeline:
         """
         from lenskit.training import Trainable, TrainingOptions  # lazy import
 
-        log = _log.bind(pipeline=self.name)
         if options is None:
             options = TrainingOptions()
 
@@ -350,23 +349,26 @@ class Pipeline:
         else:
             seed = SeedSequence(options.rng)
 
-        log.info("training pipeline components")
+        _log.info("%s: training pipeline components", self.name)
         for node in self.nodes():
             match node:
                 case ComponentInstanceNode(name, comp):
-                    clog = log.bind(name=name, component=comp)
                     if isinstance(comp, Trainable):
                         if comp.is_trained() and not options.retrain:
-                            clog.debug("component is already trained, skipping")
+                            _log.debug(
+                                "pipeline %s: component %s is already trained, skipping",
+                                self.name,
+                                name,
+                            )
                         else:
                             # spawn new seed if needed
                             c_opts = (
                                 options if seed is None else replace(options, rng=seed.spawn(1)[0])
                             )
-                            clog.debug("training component")
+                            _log.debug("pipeline %s: training component %s", self.name, name)
                             comp.train(data, c_opts)
                     else:
-                        clog.debug("training not required")
+                        _log.debug("pipeline %s: training not required for %s", self.name, name)
                 case _:
                     pass
 

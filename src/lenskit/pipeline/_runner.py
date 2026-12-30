@@ -14,8 +14,6 @@ from dataclasses import dataclass
 from types import UnionType
 from typing import Any, Literal
 
-import structlog
-
 from lenskit.diagnostics import PipelineError
 from lenskit.logging import get_logger, trace
 
@@ -44,7 +42,6 @@ class PipelineRunner:
         Internal
     """
 
-    log: structlog.stdlib.BoundLogger
     pipe: Pipeline
     inputs: dict[str, Any]
     status: dict[str, State]
@@ -54,7 +51,6 @@ class PipelineRunner:
     def __init__(
         self, pipe: Pipeline, inputs: dict[str, Any], *, profiler: RunProfiler | None = None
     ):
-        self.log = _log.bind(pipeline=pipe.name)
         self.pipe = pipe
         self.inputs = inputs
         self.status = {n.name: "pending" for n in pipe.nodes()}
@@ -65,7 +61,6 @@ class PipelineRunner:
         """
         Run the pipleline to obtain the results of a node.
         """
-        log = _log.bind(node=node.name)
         status = self.status[node.name]
         if status == "finished":
             return self.state[node.name]
@@ -74,13 +69,13 @@ class PipelineRunner:
         elif status == "failed":  # pragma: nocover
             raise RuntimeError(f"{node} previously failed")
 
-        trace(log, "processing node")
+        trace(_log, "pipeline %s: processing node %s", self.pipe.name, node.name)
         self.status[node.name] = "in-progress"
         try:
             self._run_node(node, required)
             self.status[node.name] = "finished"
         except Exception as e:
-            log.error("failed to run node", exc_info=e)
+            _log.error("pipeline %s failed to run node %s", self.pipe.name, node.name, exc_info=e)
             self.status[node.name] = "failed"
             raise e
 
@@ -111,7 +106,7 @@ class PipelineRunner:
         if val is not None and not is_compatible_data(val, ty):
             raise TypeError(f"invalid data for input {name} (expected {ty}, got {type(val)})")
 
-        trace(self.log, "injecting input", name=name, value=val)
+        trace(_log, "pipeline %s: injecting input", self.pipe.name, name=name, value=val)
         self.state[name] = val
 
     def _run_component(
@@ -120,30 +115,59 @@ class PipelineRunner:
         required: bool,
     ) -> None:
         in_data = {}
-        log = self.log.bind(node=node.name)
-        trace(log, "processing inputs")
+        trace(_log, "pipeline %s: processing inputs for %s", self.pipe.name, node.name)
         inputs = component_inputs(node.component, warn_on_missing=False)
         wiring = self.pipe.node_input_connections(node.name)
         for cin in inputs.values():
             itype = cin.type
-            ilog = log.bind(input_name=cin.name, input_type=itype)
-            trace(ilog, "resolving input")
+            trace(
+                _log,
+                "pipeline %s: component %s: resolving input %s (type %s)",
+                self.pipe.name,
+                node.name,
+                cin.name,
+                itype,
+            )
             # look up the input wiring for this parameter input
             snode = None
             if src := wiring.get(cin.name, None):
-                trace(ilog, "resolving from wiring")
+                trace(
+                    _log,
+                    "pipeline %s: component %s: resolving input %s from wiring",
+                    self.pipe.name,
+                    node.name,
+                    cin.name,
+                )
                 snode = self.pipe.node(src)
 
             ireq = required and not cin.accepts_none and not cin.has_default
 
             if cin.is_lazy:
-                trace(ilog, "deferring input run")
+                trace(
+                    _log,
+                    "pipeline %s: component %s: deferring run for input %s",
+                    self.pipe.name,
+                    node.name,
+                    cin.name,
+                )
                 ival = DeferredRun(self, cin, node.name, snode, node, required=ireq)
             elif snode is None:
-                trace(ilog, "input has no source node")
+                trace(
+                    _log,
+                    "pipeline %s: component %s: input %s has no source node",
+                    self.pipe.name,
+                    node.name,
+                    cin.name,
+                )
                 ival = None
             else:
-                trace(ilog, "running input node")
+                trace(
+                    _log,
+                    "pipeline %s: component %s: running input node %s",
+                    self.pipe.name,
+                    node.name,
+                    cin.name,
+                )
                 ival = self.run(snode, required=ireq)
 
             if not cin.is_lazy:
@@ -156,13 +180,19 @@ class PipelineRunner:
 
             in_data[cin.name] = ival
 
-        trace(log, "running component", component=node.component)
+        trace(_log, "pipeline %s: running component %s", self.pipe.name, node.name)
         try:
             if self._profiler is not None:
                 self._profiler.start_stage(node.name)
             self.state[node.name] = node.component(**in_data)
         except SkipComponent as e:
-            trace(log, "component execution skipped", exc_info=e)
+            trace(
+                _log,
+                "pipeline %s: execution of component component %s skipped",
+                self.pipe.name,
+                node.name,
+                exc_info=e,
+            )
             self.state[node.name] = None
         finally:
             if self._profiler is not None:
@@ -176,17 +206,16 @@ class PipelineRunner:
         *,
         required: bool,
     ) -> Any:
-        log = self.log.bind(node=node.name, input_name=input.name, input_type=input.type)
         for hook in self.pipe._run_hooks.get("component-input", []):
-            trace(log, "running hook", hook=hook.function, required=required)
+            trace(_log, "node %s: input %s: running hook %s", node.name, input.name, hook.function)
             try:
                 value = hook.function(node, input, value, required=required)
             except SkipComponent as e:
-                trace(log, "hook requested SkipComponent", hook=hook.function, exc_info=e)
+                trace(_log, "hook requested SkipComponent", hook=hook.function, exc_info=e)
                 assert not required
                 raise e
             except SkipInput as e:
-                trace(log, "hook requested SkipInput", hook=hook.function, exc_info=e)
+                trace(_log, "hook requested SkipInput", hook=hook.function, exc_info=e)
                 assert input.accepts_none or input.has_default
                 raise e
         return value
