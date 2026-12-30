@@ -133,7 +133,7 @@ class RBP(ListMetric, RankingMetricBase):
     @override
     def measure_list(self, recs: ItemList, test: ItemList) -> float:
         recs = self.truncate(recs)
-        k = len(recs)
+        n = len(recs)
 
         nrel = len(test)
         if nrel == 0:
@@ -165,7 +165,7 @@ class RBP(ListMetric, RankingMetricBase):
             wmax = self.weight.series_sum()
             if self.normalize:
                 # normalize by max achievable RBP
-                normalization = np.sum(weights[: min(nrel, k)]).item()
+                normalization = np.sum(weights[: min(nrel, n)]).item()
             elif wmax is not None:
                 # normalization defined by metric
                 normalization = wmax

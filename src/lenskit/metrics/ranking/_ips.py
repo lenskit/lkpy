@@ -66,8 +66,6 @@ class IPSRBP(ListMetric, RankingMetricBase):
     Args:
         n:
             The maximum recommendation list length.
-        k:
-            Deprecated alias for ``n``.
         propensity:
             The observation propensity model.  Estimate propensities from
             training data, not from the test observations being weighted.
@@ -97,13 +95,12 @@ class IPSRBP(ListMetric, RankingMetricBase):
         self,
         n: int | None = None,
         *,
-        k: int | None = None,
         propensity: PropensityModel,
         patience: float = 0.85,
         weight: RankWeight | None = None,
         self_normalized: bool = True,
     ):
-        super().__init__(n, k=k)
+        super().__init__(n)
         self.propensity = propensity
         self.patience = patience
         self.weight = weight if weight is not None else GeometricRankWeight(patience)

@@ -194,11 +194,10 @@ class SignedNDCG(NDCG):
         n: int | None = None,
         *,
         gain: str,
-        k: int | None = None,
         weight: RankWeight = LogRankWeight(),
         discount: Discount | None = None,
     ):
-        super().__init__(n, k=k, weight=weight, discount=discount, gain=gain, _clip_negative=False)
+        super().__init__(n, weight=weight, discount=discount, gain=gain, _clip_negative=False)
 
     @property
     def label(self):

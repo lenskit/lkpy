@@ -117,8 +117,6 @@ class LogRBP(RankingMetricBase):
         patience:
             The patience parameter :math:`p`, the probability that the user
             continues browsing at each point.  The default is 0.85.
-        k:
-            Deprecated alias for ``n``.
 
     Stability:
         Experimental
@@ -133,10 +131,9 @@ class LogRBP(RankingMetricBase):
         self,
         n: int | None = None,
         *,
-        k: int | None = None,
         patience: float = 0.85,
     ):
-        super().__init__(n, k=k)
+        super().__init__(n)
         self.patience = patience
         self.weight = GeometricRankWeight(patience)
 
