@@ -50,12 +50,11 @@ def load_amazon_ratings(*files: Path | str | PathLike[str]) -> Dataset:
 
     for file in files:
         file = Path(file)
-        log = _log.bind(file=str(file))
-        log.debug("opening file")
+        _log.debug("opening %s", file)
 
         with xopen(file, "rb") as xf, BufferedReader(xf) as bf:  # type: ignore
             block = bf.peek(4096)
-            log.debug("file header: %r", block[:20])
+            _log.debug("file header: %r", block[:20])
             if block.startswith(b"user_id,parent_asin,"):
                 reader = open_az_2023(bf)
                 version = "AZ23"
@@ -77,7 +76,7 @@ def load_amazon_ratings(*files: Path | str | PathLike[str]) -> Dataset:
             elif dsb.name != name:
                 dsb.schema.name = f"{version}-Mixed"
 
-            log.info("reading %s %s", version, category)
+            _log.info("reading %s %s", version, category)
 
             for tbl in reader:
                 dsb.add_interactions("rating", tbl, missing="insert")

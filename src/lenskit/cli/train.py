@@ -40,17 +40,16 @@ def train(
     pipe = pipe_cfg.load_pipeline()
 
     data = Dataset.load(dataset)
-    log = _log.bind(data=data.name, name=pipe.name)
 
     if profile_torch:  # pragma: nocover
-        log.info("setting up Torch profiler")
+        _log.info("setting up Torch profiler")
 
         try:
             with torch.profiler.profile(with_stack=True) as prof:
-                log.info("training pipeline")
+                _log.info("training pipeline")
                 pipe.train(data, TrainingOptions(torch_profiler=prof))
         finally:
-            log.info("collecting profile data")
+            _log.info("collecting profile data")
             prof_data = prof.key_averages()
             if torch.cuda.is_available():
                 tbl = prof_data.table("self_cuda_time_total")
@@ -58,7 +57,7 @@ def train(
                 tbl = prof_data.table("self_cpu_time_total")
             print(tbl)
     else:
-        log.info("training pipeline")
+        _log.info("training pipeline")
         pipe.train(data)
 
     _log.info("saving trained model", file=out_file)

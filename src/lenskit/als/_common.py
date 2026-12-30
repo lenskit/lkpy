@@ -11,7 +11,6 @@ from collections.abc import Mapping
 from typing import Literal, NamedTuple, TypeVar, cast, override
 
 import numpy as np
-import structlog
 from pydantic import AliasChoices, BaseModel, Field, PositiveFloat, PositiveInt
 from scipy.sparse import coo_array
 
@@ -124,10 +123,6 @@ class ALSBase(UsesTrainer, Component[ItemList], ABC):
     user_embeddings: NPMatrix | None
     item_embeddings: NPMatrix
 
-    @property
-    def logger(self) -> structlog.stdlib.BoundLogger:
-        return _log.bind(scorer=self.__class__.__name__, size=self.config.embedding_size)
-
     @override
     def __call__(self, query: QueryInput, items: ItemList) -> ItemList:
         query = RecQuery.create(query)
@@ -137,8 +132,6 @@ class ALSBase(UsesTrainer, Component[ItemList], ABC):
         if user_id is not None and self.users is not None:
             user_num = self.users.number(user_id, missing=None)
 
-        log = self.logger.bind(user=user_id)
-
         u_offset = None
         u_feat = None
         if (
@@ -146,12 +139,12 @@ class ALSBase(UsesTrainer, Component[ItemList], ABC):
             and len(query.query_items) > 0
             and self.config.user_embeddings != "prefer"
         ):
-            log.debug("training user embedding")
+            _log.debug("training user embedding for user %s", user_id)
             u_feat, u_offset = self.new_user_embedding(user_num, query.query_items)
 
         if u_feat is None:
             if user_num is None or self.user_embeddings is None:
-                log.debug("cannot find user embedding")
+                _log.debug("cannot find user embedding for user %s", user_id)
                 return ItemList(items, scores=np.nan)
             u_feat = self.user_embeddings[user_num, :]
 
@@ -168,7 +161,7 @@ class ALSBase(UsesTrainer, Component[ItemList], ABC):
             all_mult = self.item_embeddings @ u_feat
             scores[item_mask] = all_mult[item_nums[item_mask]]
 
-        log.debug("scored %d items", np.sum(item_mask))
+        _log.debug("scored %d items for user %s", np.sum(item_mask), user_id)
 
         results = ItemList(items, scores=scores)
         return self.finalize_scores(user_num, results, u_offset)
@@ -239,28 +232,23 @@ class ALSTrainerBase[Scorer: ALSBase, Config: ALSConfig](ModelTrainer):
 
     def train_epoch(self):
         epoch = self.epochs_trained + 1
-        log = self.logger.bind(epoch=epoch)
 
         assert self.scorer.user_embeddings is not None
         assert self.scorer.item_embeddings is not None
 
         du = self.als_half_epoch(epoch, self.u_ctx)
-        log.debug("finished user epoch")
+        _log.debug("finished user side of epoch %d", epoch)
 
         di = self.als_half_epoch(epoch, self.i_ctx)
-        log.debug("finished item epoch")
+        _log.debug("finished item side of epoch %d", epoch)
 
-        log.debug("finished epoch (|ΔP|=%.3f, |ΔQ|=%.3f)", du, di)
+        _log.debug("finished epoch %d (|ΔP|=%.3f, |ΔQ|=%.3f)", epoch, du, di)
         self.epochs_trained += 1
         return {"deltaP": du, "deltaQ": di}
 
     @property
     def config(self) -> Config:
         return cast(Config, self.scorer.config)
-
-    @property
-    def logger(self) -> structlog.stdlib.BoundLogger:
-        return self.scorer.logger
 
     @property
     def n_users(self):
@@ -287,17 +275,17 @@ class ALSTrainerBase[Scorer: ALSBase, Config: ALSConfig](ModelTrainer):
         """
         Initialize the model parameters at the beginning of training.
         """
-        self.logger.debug("initializing item matrix")
+        _log.debug("initializing item matrix")
         self.scorer.item_embeddings = self.initial_params(
             data.item_count, self.config.embedding_size
         )
-        self.logger.debug("|Q|: %f", np.linalg.norm(self.scorer.item_embeddings, "fro"))
+        _log.debug("|Q|: %f", np.linalg.norm(self.scorer.item_embeddings, "fro"))
 
-        self.logger.debug("initializing user matrix")
+        _log.debug("initializing user matrix")
         self.scorer.user_embeddings = self.initial_params(
             data.user_count, self.config.embedding_size
         )
-        self.logger.debug("|P|: %f", np.linalg.norm(self.scorer.user_embeddings, "fro"))
+        _log.debug("|P|: %f", np.linalg.norm(self.scorer.user_embeddings, "fro"))
 
     @abstractmethod
     def initial_params(self, nrows: int, ncols: int) -> NPMatrix:  # pragma: no cover
@@ -318,7 +306,7 @@ class ALSTrainerBase[Scorer: ALSBase, Config: ALSConfig](ModelTrainer):
         """
         Finalize training. Base classes must call superclass.
         """
-        self.logger.debug("finalizing model training")
+        _log.debug("finalizing model training")
         if not self.config.user_embeddings:
             self.scorer.user_embeddings = None
             self.scorer.users = None

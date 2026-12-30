@@ -18,7 +18,6 @@ from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
-import structlog
 from scipy.sparse import coo_array
 
 from lenskit.logging import get_logger
@@ -40,21 +39,18 @@ class MLData:
 
     version: str
     source: Path | ZipFile
+    filename: Path | None
     prefix: str = ""
-
-    _logger: structlog.stdlib.BoundLogger
 
     def __init__(self, version: str, source: Path | ZipFile, prefix: str = ""):
         self.version = version
         self.source = source
         self.prefix = prefix
 
-        log = _log.bind(version=version)
         if isinstance(source, ZipFile):
-            log = log.bind(source=source.filename)
+            self.filename = Path(source.filename) if source.filename is not None else None
         else:
-            log = log.bind(source=str(source))
-        self._logger = log
+            self.filename = source
 
     @staticmethod
     def version_impl(version: str) -> Callable[..., MLData]:
@@ -76,9 +72,10 @@ class MLData:
 
     def open_file(self, name: str, encoding: str = "utf8"):
         if isinstance(self.source, Path):
+            _log.debug("opening file %s", name)
             return open(self.source / (self.prefix + name), "rb")
         else:
-            self._logger.debug("opening zip archive member")
+            _log.debug("opening zip archive member %s", name)
             return self.source.open(self.prefix + name)
 
     def dataset(self) -> Dataset:  # pragma: nocover
@@ -123,13 +120,13 @@ class ML100KLoader(MLData):
         users = self.users_df().set_index("user_id")
         dsb.add_entities("user", users.index.values, duplicates="update")
         for c in users.columns:
-            self._logger.debug("adding user column %s", c)
+            _log.debug("adding user column %s", c)
             dsb.add_scalar_attribute("user", c, users[c])
 
         return dsb.build()
 
     def genres(self) -> pd.Series:
-        self._logger.debug("reading ML100K genre list")
+        _log.debug("reading ML100K genre list")
         with self.open_file("u.genre") as data:
             df = pd.read_csv(data, sep="|", names=["name", "number"])
             return df.set_index("number").sort_index()["name"]
@@ -137,7 +134,7 @@ class ML100KLoader(MLData):
     def movies_df(self, genres: list[str] | None = None) -> pd.DataFrame:
         if genres is None:
             genres = self.genres().tolist()
-        self._logger.debug("reading ML100K movie info")
+        _log.debug("reading ML100K movie info")
         with self.open_file("u.item") as data:
             return pd.read_csv(
                 data,
@@ -151,7 +148,7 @@ class ML100KLoader(MLData):
             )
 
     def users_df(self) -> pd.DataFrame:
-        self._logger.debug("reading ML100K user info")
+        _log.debug("reading ML100K user info")
         with self.open_file("u.user") as data:
             return pd.read_csv(
                 data,
@@ -165,7 +162,7 @@ class ML100KLoader(MLData):
             )
 
     def ratings_df(self) -> pd.DataFrame:
-        self._logger.debug("reading ML100K ratings TSV")
+        _log.debug("reading ML100K ratings TSV")
         with self.open_file("u.data") as data:
             df = pd.read_csv(
                 data,
@@ -215,7 +212,7 @@ class MLMLoader(MLData):
             users = users.set_index("user_id")
             dsb.add_entities("user", users.index.values, duplicates="update")
             for c in users.columns:
-                self._logger.debug("adding user column %s", c)
+                _log.debug("adding user column %s", c)
                 dsb.add_scalar_attribute("user", c, users[c])
 
         tags = self.tagging_df()
@@ -236,7 +233,7 @@ class MLMLoader(MLData):
         return dsb.build()
 
     def movies_df(self):
-        self._logger.debug("reading ML10?M movies file")
+        _log.debug("reading ML10?M movies file")
         with self.open_file("movies.dat") as data:
             return pd.read_csv(
                 data,
@@ -254,7 +251,7 @@ class MLMLoader(MLData):
         if self.version != "ml-1m":
             return None
 
-        self._logger.debug("reading ML1M users file")
+        _log.debug("reading ML1M users file")
         with self.open_file("users.dat") as data:
             return pd.read_csv(
                 data,
@@ -279,7 +276,7 @@ class MLMLoader(MLData):
             )
 
     def ratings_df(self):
-        self._logger.debug("reading ML10?M ratings file")
+        _log.debug("reading ML10?M ratings file")
         with self.open_file("ratings.dat") as data:
             df = pd.read_csv(
                 data,
@@ -301,7 +298,7 @@ class MLMLoader(MLData):
         if self.version != "ml-10m":
             return None
 
-        self._logger.debug("reading ML10M tags file")
+        _log.debug("reading ML10M tags file")
         # this is slow but the data is a mess
         lpat = re.compile(r"^(\d+)::(\d+)::(.*)::(\d+)$")
         lines = []
@@ -309,7 +306,7 @@ class MLMLoader(MLData):
             for i, line in enumerate(TextIOWrapper(data, "latin1"), 1):
                 m = lpat.match(line)
                 if not m:  # pragma: nocover
-                    self._logger.warning("invalid line", line=i)
+                    _log.warning("invalid line", line=i)
                     continue
 
                 lines.append((int(m[1]), int(m[2]), m[3], int(m[4])))
@@ -371,7 +368,7 @@ class MLModernLoader(MLData):
         return dsb.build()
 
     def movies_df(self):
-        self._logger.debug("reading modern movies CSV")
+        _log.debug("reading modern movies CSV")
         with self.open_file("movies.csv") as data:
             df = pd.read_csv(
                 data,
@@ -382,7 +379,7 @@ class MLModernLoader(MLData):
             return df
 
     def tagging_df(self):
-        self._logger.debug("reading modern movies CSV")
+        _log.debug("reading modern movies CSV")
         with self.open_file("tags.csv") as data:
             df = pd.read_csv(
                 data,
@@ -417,7 +414,7 @@ class MLModernLoader(MLData):
         return df
 
     def ratings_df(self):
-        self._logger.debug("reading modern ratings CSV")
+        _log.debug("reading modern ratings CSV")
         with self.open_file("ratings.csv") as data:
             df = pd.read_csv(
                 data,
@@ -479,56 +476,54 @@ def _ml_detect_and_open(path: str | Path) -> MLData:
     ctor: Callable[..., MLData]
 
     if loc.is_file() and loc.suffix == ".zip":
-        log = _log.bind(zipfile=str(loc))
-        log.debug("opening zip file")
+        _log.debug("opening zip file %s", loc)
         zf = ZipFile(loc, "r")
         try:
             infos = zf.infolist()
             first = infos[0]
-            if not first.is_dir:  # pragma: nocover
-                log.error("first entry is not directory")
+            if not first.is_dir():  # pragma: nocover
+                _log.error("first entry is not directory")
                 raise RuntimeError("invalid ML zip file")
 
-            log.debug("base dir filename %s", first.filename)
+            _log.debug("base dir filename %s", first.filename)
             dsm = re.match(r"^(ml-(?:\d+[MmKk]|latest|latest-small))", first.filename)
             if not dsm:  # pragma: nocover
-                log.error("invalid directory name %s", first.filename)
+                _log.error("invalid directory name %s", first.filename)
                 raise RuntimeError("invalid ML zip file")
 
             version = dsm.group(1).lower()
-            log.debug("found ML data set %s", version)
+            _log.debug("found ML data set %s", version)
             ctor = MLData.version_impl(version)
             return ctor(version, zf, first.filename)
         except Exception as e:  # pragma nocover
             zf.close()
             raise e
     elif loc.is_dir():
-        log = _log.bind(dir=str(loc))
-        log.debug("loading from directory")
+        _log.debug("loading from directory %s", loc)
         dsm = re.match(r"^(ml-(?:\d+[MmKk]|latest(?:-small)?))", loc.name)
         if dsm:
             version = dsm.group(1)
             ctor = MLData.version_impl(dsm.group(1).lower())
-            log.debug("inferred data set %s from dir name", version)
+            _log.debug("inferred data set %s from dir name", version)
         else:
-            log.debug("checking contents for data type")
+            _log.debug("checking contents for data type")
             if (loc / "u.data").exists():
-                log.debug("found u.data, interpreting as 100K")
+                _log.debug("found u.data, interpreting as 100K")
                 ctor = ML100KLoader
             elif (loc / "ratings.dat").exists():
                 if (loc / "tags.dat").exists():
-                    log.debug("found ratings.dat and tags.dat, interpreting as 10M")
+                    _log.debug("found ratings.dat and tags.dat, interpreting as 10M")
                     version = "ml-10m"
                 else:
-                    log.debug("found ratings.dat but no tags, interpreting as 1M")
+                    _log.debug("found ratings.dat but no tags, interpreting as 1M")
                     version = "ml-1m"
                 ctor = MLMLoader
             elif (loc / "ratings.csv").exists():
-                log.debug("found ratings.csv, interpreting as modern (20M and later)")
+                _log.debug("found ratings.csv, interpreting as modern (20M and later)")
                 version = "ml-modern"
                 ctor = MLModernLoader
             else:
-                log.error("could not detect MovieLens data")
+                _log.error("could not detect MovieLens data")
                 raise RuntimeError("invalid ML directory")
 
         return ctor(version, loc)

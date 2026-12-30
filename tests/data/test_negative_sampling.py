@@ -18,7 +18,6 @@ _log = get_logger(__name__)
 
 @mark.parametrize("weighting", ["uniform", "popularity"])
 def test_negative(rng: np.random.Generator, ml_ds: Dataset, weighting):
-    log = _log.bind()
     matrix = ml_ds.interactions().matrix()
 
     users = rng.choice(ml_ds.user_count, 100, replace=True)
@@ -27,20 +26,13 @@ def test_negative(rng: np.random.Generator, ml_ds: Dataset, weighting):
     negatives = matrix.sample_negatives(users, rng=rng, weighting=weighting)
     assert negatives.shape == (100,)
 
-    log.info("checking basic item results")
+    _log.info("checking basic item results")
     assert np.all(negatives >= 0)
     assert np.all(negatives < ml_ds.item_count)
-    log.info("checking negative items")
+    _log.info("checking negative items")
     for u, i in zip(users, negatives):
-        ulog = log.bind(
-            user_num=u.item(),
-            user_id=int(ml_ds.users.id(u)),  # type: ignore
-            item_num=i.item(),
-            item_id=int(ml_ds.items.id(i)),  # type: ignore
-        )
         row = ml_ds.user_row(user_num=u)
-        ulog = ulog.bind(u_nitems=len(row))
-        ulog.debug("checking if item is negative")
+        _log.debug("user %d: checking if item %d is negative", u.item(), i.item())
         assert not matrix._coords.contains(u, i)
         print(ml_ds.users.id(u), row.ids())
         assert i not in row.numbers()
@@ -48,7 +40,6 @@ def test_negative(rng: np.random.Generator, ml_ds: Dataset, weighting):
 
 @mark.parametrize("weighting", ["uniform", "popularity"])
 def test_negative_multiple(rng: np.random.Generator, ml_ds: Dataset, weighting):
-    log = _log.bind()
     matrix = ml_ds.interactions().matrix()
 
     users = rng.choice(ml_ds.user_count, 100, replace=True)
@@ -57,21 +48,14 @@ def test_negative_multiple(rng: np.random.Generator, ml_ds: Dataset, weighting):
     negatives = matrix.sample_negatives(users, rng=rng, weighting=weighting, n=2)
     assert negatives.shape == (100, 2)
 
-    log.info("checking basic item results")
+    _log.info("checking basic item results")
     assert np.all(negatives >= 0)
     assert np.all(negatives < ml_ds.item_count)
-    log.info("checking negative items")
+    _log.info("checking negative items")
     for c in range(2):
         for u, i in zip(users, negatives[:, c]):
-            ulog = log.bind(
-                user_num=u.item(),
-                user_id=int(ml_ds.users.id(u)),  # type: ignore
-                item_num=i.item(),
-                item_id=int(ml_ds.items.id(i)),  # type: ignore
-            )
             row = ml_ds.user_row(user_num=u)
-            ulog = ulog.bind(u_nitems=len(row))
-            ulog.debug("checking if item is negative")
+            _log.debug("user %d: checking if item %d is negative", u.item(), i.item())
             assert not matrix._coords.contains(u, i)
             print(ml_ds.users.id(u), row.ids())
             assert i not in row.numbers()

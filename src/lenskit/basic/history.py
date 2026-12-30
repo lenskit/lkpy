@@ -73,10 +73,8 @@ class UserTrainingHistoryLookup(Component[RecQuery], Trainable):
             trace(_log, "no user ID")
             return query
 
-        log = _log.bind(user_id=query.user_id)
-
         if self.interactions is None:
-            trace(log, "no training interactions")
+            trace(_log, "no training interactions for user %s", query.user_id)
             return query
 
         id_type = self.interactions.row_vocabulary.ids().dtype
@@ -84,12 +82,14 @@ class UserTrainingHistoryLookup(Component[RecQuery], Trainable):
             query.user_id = id_type.type(query.user_id)
 
         if query.history_items is None:
-            trace(log, "looking up user history")
+            trace(_log, "looking up history for user %s", query.user_id)
             query.history_items = self.interactions.row_items(query.user_id)
             if query.history_items is not None:
-                log.debug("fetched %d history items", len(query.history_items))
+                _log.debug(
+                    "fetched %d history items for user %s", len(query.history_items), query.user_id
+                )
             else:
-                log.debug("no history found")
+                _log.debug("no history found for user %s", query.user_id)
 
         return query
 

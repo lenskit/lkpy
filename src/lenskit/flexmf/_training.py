@@ -13,7 +13,6 @@ from dataclasses import dataclass, field, replace
 from typing import Self
 
 import numpy as np
-import structlog
 import torch
 from torch import Tensor
 
@@ -77,11 +76,6 @@ class FlexMFTrainerBase[
     PyPTorch generator for random number generation.
     """
 
-    log: structlog.stdlib.BoundLogger = field(default_factory=lambda: _log.bind())
-    """
-    A logger, that is bound the current training status / position.
-    """
-
     _compiled_model: Callable[..., torch.Tensor] | None = None
 
     def __init__(self, component: Comp, data: Dataset, options: TrainingOptions):
@@ -90,8 +84,6 @@ class FlexMFTrainerBase[
         self.component = component
         self.options = options
         self.explicit_norm = component.config.reg_method == "L2"
-
-        self.log = _log.bind(scorer=self.__class__.__name__, size=self.config.embedding_size)
 
         self.device = options.configured_device(gpu_default=True)
         self.rng = options.random_generator()
@@ -106,7 +98,7 @@ class FlexMFTrainerBase[
         items = data.item_stats()
         self.model.zero_items(torch.tensor(items["count"].values == 0))
 
-        self.log.info("preparing to train %r", self.component, device=self.device)
+        _log.info("preparing to train %r", self.component, device=self.device)
         self.component.model = self.model.to(self.device)
         self.model.train(True)
 
@@ -159,8 +151,7 @@ class FlexMFTrainerBase[
 
     def train_epoch(self) -> dict[str, float]:
         epoch = self.epochs_trained + 1
-        self.log = elog = self.log.bind(epoch=epoch)
-        elog.debug("creating epoch training data")
+        _log.debug("creating train data for epoch %d", epoch)
         epoch_data = self.epoch_data()
 
         tot_loss = torch.tensor(0.0).to(self.device)
@@ -168,10 +159,9 @@ class FlexMFTrainerBase[
         with item_progress(
             f"Training epoch {epoch}", epoch_data.batch_count, {"loss": ".3f"}
         ) as pb:
-            elog.debug("beginning epoch")
+            _log.debug("beginning epoch %d", epoch)
             for i, batch in enumerate(epoch_data.batches(), 1):
-                self.log = blog = elog.bind(batch=i)
-                blog.debug("training batch")
+                _log.debug("epoch %d: training batch %d", epoch, i)
                 loss = self.train_batch(batch)
                 self.opt.zero_grad()
                 tot_loss += loss
@@ -183,7 +173,7 @@ class FlexMFTrainerBase[
                 self.options.step_profiler()
 
         avg_loss = tot_loss.item() / epoch_data.batch_count
-        elog.debug("epoch complete", loss=avg_loss)
+        _log.debug("epoch %d complete (avg. loss %f)", epoch, avg_loss)
         self.epochs_trained += 1
         return {"loss": avg_loss}
 
@@ -243,14 +233,14 @@ class FlexMFTrainerBase[
         Create the appropriate optimizer depending on the regularization method.
         """
         if self.config.reg_method == "AdamW":
-            self.log.debug("creating AdamW optimizer")
+            _log.debug("creating AdamW optimizer")
             opt = torch.optim.AdamW(
                 self.model.parameters(),
                 lr=self.config.learning_rate,
                 weight_decay=self.config.regularization,
             )
         else:
-            self.log.debug("creating SparseAdam optimizer")
+            _log.debug("creating SparseAdam optimizer")
             opt = torch.optim.SparseAdam(self.model.parameters(), lr=self.config.learning_rate)
         self.opt = opt
 

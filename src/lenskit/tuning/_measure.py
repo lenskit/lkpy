@@ -72,8 +72,7 @@ def measure_pipeline(
             pred_collector.add_metric(metric)
 
     for result in runner.run_iter(pipe, test_users):
-        log = _log.bind(key=result.key)
-        log.debug("measuring recommendation list")
+        _log.debug("measuring recommendation list for %s", result.key)
 
         recs = result.outputs["recommendations"]
         preds = result.outputs.get("predictions", None)
@@ -86,7 +85,7 @@ def measure_pipeline(
         if preds is not None:
             assert pred_collector is not None
             assert isinstance(preds, ItemList)
-            log.debug("measuring rating predictions")
+            _log.debug("measuring rating predictions for %s", result.key)
             pred_collector.add_list_measurement(preds, test)
 
     agg_metrics: dict[str, object] = _collect_means(collector)

@@ -16,7 +16,6 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from humanize import metric, naturalsize
 from prettytable import PrettyTable, TableStyle
-from structlog.stdlib import BoundLogger
 
 from lenskit.logging import get_logger
 
@@ -35,33 +34,30 @@ def save_stats(data: Dataset | DataContainer, out: str | Path | PathLike[str] | 
     if isinstance(data, Dataset):
         data = data._data
 
-    log = _log.bind()
-
     if hasattr(out, "write"):
-        _write_stats(data, out, log)  # type: ignore
+        _write_stats(data, out)  # type: ignore
     else:
-        log = log.bind(file=str(out))
         with open(out, "wt") as stats:
-            _write_stats(data, stats, log)
+            _write_stats(data, stats)
 
 
-def _write_stats(data: DataContainer, out: TextIO, log: BoundLogger):
+def _write_stats(data: DataContainer, out: TextIO):
     if data.schema.name:
         print("# Summary of", data.schema.name, file=out)
     else:
         print("# Summary of Unnamed Data", file=out)
     print(file=out)
 
-    _write_entities(data, out, log)
-    _write_relationships(data, out, log)
+    _write_entities(data, out)
+    _write_relationships(data, out)
 
     print("## Data Tables\n", file=out)
     print(table_stats(data), file=out)
 
 
-def _write_entities(data: DataContainer, out: TextIO, log: BoundLogger):
+def _write_entities(data: DataContainer, out: TextIO):
     print("## Entities\n", file=out)
-    log.debug("summarizing entities")
+    _log.debug("%s: summarizing entities", data.schema.name)
     for name, schema in data.schema.entities.items():
         print(
             f"- {name} ({metric(data.tables[name].num_rows)}, {len(schema.attributes)} attributes)",
@@ -70,13 +66,12 @@ def _write_entities(data: DataContainer, out: TextIO, log: BoundLogger):
     print(file=out)
 
     for name in data.schema.entities:
-        _write_entity_info(data, name, out, log)
+        _write_entity_info(data, name, out)
 
 
-def _write_entity_info(data: DataContainer, name: str, out: TextIO, log: BoundLogger):
+def _write_entity_info(data: DataContainer, name: str, out: TextIO):
     tbl = data.tables[name]
-    log = log.bind(entity=name)
-    log.debug("describing entity")
+    _log.debug("%s: describing entity %s", data.schema.name, name)
     print(f"### Entity `{name}`\n", file=out)
     print(f"- {tbl.num_rows:,d} instances\n", file=out)
 
@@ -92,9 +87,9 @@ def _write_entity_info(data: DataContainer, name: str, out: TextIO, log: BoundLo
     print("```\n", file=out)
 
 
-def _write_relationships(data: DataContainer, out: TextIO, log: BoundLogger):
+def _write_relationships(data: DataContainer, out: TextIO):
     print("## Relationships\n", file=out)
-    log.debug("summarizing relationships")
+    _log.debug("%s: summarizing relationships", data.schema.name)
     for name, schema in data.schema.relationships.items():
         print(
             "- {} ({}, {} attributes{})".format(
@@ -108,13 +103,12 @@ def _write_relationships(data: DataContainer, out: TextIO, log: BoundLogger):
     print(file=out)
 
     for name in data.schema.relationships:
-        _write_relationship_info(data, name, out, log)
+        _write_relationship_info(data, name, out)
 
 
-def _write_relationship_info(data: DataContainer, name: str, out: TextIO, log: BoundLogger):
+def _write_relationship_info(data: DataContainer, name: str, out: TextIO):
     tbl = data.tables[name]
-    log = log.bind(relationship=name)
-    log.debug("describing relationship")
+    _log.debug("%s: describing relationship %s", data.schema.name, name)
     print(f"### Relationship `{name}`\n", file=out)
     print(f"- {tbl.num_rows:,d} records\n", file=out)
 

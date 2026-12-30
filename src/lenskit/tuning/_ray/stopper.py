@@ -43,19 +43,18 @@ class RelativePlateauStopper(ray.tune.Stopper):
     def __call__(self, trial_id: str, result: dict[str, Any]) -> bool:
         epoch = result["training_iteration"]
         mr = result[self.metric]
-        log = _log.bind(trial=trial_id, epoch=epoch, **{self.metric: mr})
 
         hist = self.results.get(trial_id, [])
         if len(hist) >= result["training_iteration"]:
-            log.debug("truncating history", len=len(hist))
+            _log.debug("truncating history of epoch %d at %d", epoch, len(hist))
             hist = hist[: result["training_iteration"] - 1]
         hist.append(mr)
 
         if self.rule.should_stop(hist):
-            log.info("trial plateaued", history=hist)
+            _log.info("trial %s plateaued at epoch %d", trial_id, epoch)
             return True
         else:
-            log.debug("continuing", history=hist)
+            _log.debug("continuing trial %s from epoch %d", trial_id, epoch)
             return False
 
     def stop_all(self) -> bool:

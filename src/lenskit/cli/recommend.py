@@ -69,20 +69,18 @@ def recommend(
     _log.info("loading pipeline", file=str(pipe_file))
     with xopen(pipe_file, "rb") as pf:
         pipe = pickle.load(pf)
-    log = _log.bind(name=pipe.name)
 
     if dataset is not None:
         data = Dataset.load(dataset)
-        log = log.bind(data=data.name)
     else:
         data = None
 
     if random_users is not None:
         if data is None:
-            log.error("dataset required for random users")
+            _log.error("dataset required for random users")
             sys.exit(5)
         rng = random_generator()
-        log.info("selecting random users", count=random_users)
+        _log.info("selecting random users", count=random_users)
         users = rng.choice(data.users.ids(), random_users)  # type: ignore
 
     profiler = None
@@ -105,18 +103,16 @@ def recommend(
         with item_progress("user recommendations", len(users)) as pb:
             for user in users:
                 if related_items:
-                    ulog = log.bind(ref_item=user)
-                    ulog.debug("generating related product recommendation")
+                    _log.debug("generating related product recommendation for %s", user)
                     query = RecQuery(context_items=ItemList([user]))
                 else:
-                    ulog = log.bind(user=user)
-                    ulog.debug("generating single-user recommendations")
+                    _log.debug("generating single-user recommendations for %s", user)
                     query = RecQuery(user_id=user)
 
                 with timer.measure(accumulate=True):
                     recs = ops.recommend(pipe, query, list_length, profiler=profiler)
 
-                ulog.info(
+                _log.info(
                     "generated recommendation list",
                     length=len(recs),
                     time=f"{timer.elapsed(accumulated=False) * 1000:.1f}ms",
@@ -135,7 +131,7 @@ def recommend(
 
                 pb.update()
 
-        log.info(
+        _log.info(
             "finished recommending for %d users in %s (%.1fms/u)",
             len(users),
             timer,
@@ -150,7 +146,7 @@ def recommend(
 
     if out_file is not None:
         assert all_recs is not None
-        log.info("saving recommendations to %s", out_file, count=len(all_recs))
+        _log.info("saving recommendations to %s", out_file, count=len(all_recs))
         if json:
             with open(out_file, "w") as jsf:
                 dump_json(all_recs.to_json_data(object=True), jsf)

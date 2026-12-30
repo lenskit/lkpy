@@ -25,7 +25,7 @@ from lenskit._accel import knn
 from lenskit.data import Dataset, FeedbackType, ItemList, QueryInput, RecQuery, Vocabulary
 from lenskit.data.matrix import SparseRowArray
 from lenskit.diagnostics import DataWarning
-from lenskit.logging import Stopwatch, get_logger
+from lenskit.logging import Stopwatch, batchable_warning, get_logger
 from lenskit.parallel.config import ensure_parallel_init
 from lenskit.pipeline import Component
 from lenskit.training import Trainable, TrainingOptions
@@ -171,14 +171,13 @@ class UserKNNScorer(Component[ItemList], Trainable):
         """
         query = RecQuery.create(query)
         watch = Stopwatch()
-        log = _log.bind(user_id=query.user_id, n_items=len(items))
         if len(items) == 0:
-            log.debug("no candidate items, skipping")
+            _log.debug("%s: no candidate items, skipping", query.label)
             return ItemList(items, scores=np.nan)
 
         udata = self._get_user_data(query)
         if udata is None:
-            log.debug("user has no ratings, skipping")
+            _log.debug("%s: no ratings, skipping", query.label)
             return ItemList(items, scores=np.nan)
 
         uidx, ratings, umean = udata
@@ -201,14 +200,15 @@ class UserKNNScorer(Component[ItemList], Trainable):
         kn_sims = nbr_sims[nbr_mask]
         kn_idxs = nbr_idxs[nbr_mask]
         if len(kn_sims) > 0:
-            log.debug(
-                "found %d candidate neighbors (of %d total), max sim %0.4f",
+            _log.debug(
+                "%s: found %d candidate neighbors (of %d total), max sim %0.4f",
+                query.label,
                 len(kn_sims),
                 len(self.users),
                 np.max(kn_sims).item(),
             )
         else:
-            log.debug("no candidate neighbors found, cannot score")
+            _log.debug("%s: no candidate neighbors found, cannot score", query.label)
             return ItemList(items, scores=np.nan)
 
         assert not np.any(np.isnan(kn_sims))
@@ -247,8 +247,9 @@ class UserKNNScorer(Component[ItemList], Trainable):
         results = pd.Series(scores, index=items.ids()[ki_mask], name="prediction")
         results = results.reindex(items.ids())
 
-        log.debug(
-            "scored %d items in %s",
+        _log.debug(
+            "%s: scored %d items in %s",
+            query.label,
             results.notna().sum(),
             watch,
         )
@@ -261,10 +262,11 @@ class UserKNNScorer(Component[ItemList], Trainable):
 
         if query.query_items is None:
             if index is None:
-                _log.warning(
-                    "user %s has no ratings and none provided",
-                    query.user_id,
-                    _batch=MISSING_HISTORY_KEY,
+                batchable_warning(
+                    _log,
+                    MISSING_HISTORY_KEY,
+                    "%s has no ratings and none provided",
+                    query.label,
                 )
                 return None
 
@@ -279,7 +281,7 @@ class UserKNNScorer(Component[ItemList], Trainable):
         elif len(query.query_items) == 0:
             return None
         else:
-            _log.debug("using provided item history")
+            _log.debug("%s: using provided item history", query.label)
             ratings = np.zeros(len(self.items), dtype=np.float32)
             ui_nos = query.query_items.numbers(missing="negative", vocabulary=self.items)
             ui_mask = ui_nos >= 0
@@ -287,10 +289,11 @@ class UserKNNScorer(Component[ItemList], Trainable):
             if self.config.explicit:
                 urv = query.query_items.field("rating")
                 if urv is None:
-                    _log.warning(
-                        "user %s has items but no ratings",
-                        query.user_id,
-                        _batch=MISSING_RATINGS_KEY,
+                    batchable_warning(
+                        _log,
+                        MISSING_RATINGS_KEY,
+                        "%s has items but no ratings",
+                        query.label,
                     )
                     return None
 

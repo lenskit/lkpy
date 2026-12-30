@@ -17,7 +17,6 @@ from optuna.storages.journal import JournalFileBackend, JournalStorage
 from optuna.study import StudyDirection
 from optuna.trial import TrialState
 from pydantic_core import to_json
-from structlog.stdlib import BoundLogger
 
 from lenskit.logging import Task, get_logger, item_progress
 from lenskit.logging.tasks import add_context_task
@@ -43,8 +42,6 @@ class PipelineTuner(BasePipelineTuner):
     Default pipeline tuner using Optuna.
     """
 
-    log: BoundLogger
-
     def run(self) -> OptunaTuneResults:
         self.out_dir.mkdir(exist_ok=True, parents=True)
         study = optuna.create_study(
@@ -54,15 +51,19 @@ class PipelineTuner(BasePipelineTuner):
             direction=StudyDirection.MINIMIZE if self.mode == "min" else StudyDirection.MAXIMIZE,
         )
 
-        self.log = _log.bind(pipeline=self.pipeline.meta.name, dataset=self.data.name)
-        self.log.info(
-            "beginning hyperparameter search", points=self.spec.search.num_search_points()
+        _log.info(
+            "%s: beginning hyperparameter search on %s for %d points",
+            self.pipeline.meta.name,
+            self.data.name,
+            self.spec.search.num_search_points(),
         )
         with Task(f"tune {self.pipeline.meta.name}", tags=["tune"], reset_hwm=True) as task:
             task.save_to_file(self.out_dir / "task.json")
             self._run_study(study)
 
-        self.log.info("finished tuning in %s", task.friendly_duration)
+        _log.info(
+            "pipeline %s: finished tuning in %s", self.pipeline.meta.name, task.friendly_duration
+        )
         df = study.trials_dataframe()
         df.to_csv(self.out_dir / "trials.csv", index=False)
 
@@ -119,7 +120,6 @@ class PipelineTuner(BasePipelineTuner):
                 return self._run_trial(study)
 
         trial = study.ask()
-        self.log = self.log.bind(trial_num=trial.number)
         point = self._ask_point(trial)
         config = point.to_config()
 
@@ -128,19 +128,19 @@ class PipelineTuner(BasePipelineTuner):
             tags=["tune", "trial"],
             reset_hwm=True,
         ):
-            self.log.debug("beginning search", config=config)
+            _log.debug("beginning trial %d (cfg: %r)", trial.number, config)
             try:
                 if self.iterative:
                     self._run_iter_trial(study, trial, config)
                 else:
                     self._run_simple_trial(study, trial, config)
             except Exception as e:
-                self.log.info("trial failed", exc_info=e)
+                _log.info("trial %d failed", trial.number, exc_info=e)
                 study.tell(trial, state=TrialState.FAIL)
                 raise e
 
     def _run_iter_trial(self, study: Study, trial: Trial, config):
-        self.log.info("starting iterative trial", config=config)
+        _log.info("starting iterative trial %d (config: %r)", trial.number, config)
         comp_name = self.spec.component_name
         assert comp_name is not None
 
@@ -158,7 +158,7 @@ class PipelineTuner(BasePipelineTuner):
             assert isinstance(scorer, Component)
             assert isinstance(scorer, UsesTrainer)
 
-            self.log.info("creating model trainer", config=scorer.config)
+            _log.info("trial %d: creating model trainer", trial.number, config=scorer.config)
             options = TrainingOptions(
                 rng=make_seed(self.random_seed, to_json(scorer.dump_config()))
             )
@@ -175,7 +175,7 @@ class PipelineTuner(BasePipelineTuner):
                 pb.update(**{self.metric: mv})
                 trial.report(mv, i)
                 if trial.should_prune():
-                    self.log.info(f"pruning after epoch {i}")
+                    _log.info(f"trial %d: pruning after epoch {i}", trial.number)
                     # we need to report as complete, not pruned, so they are
                     # considered as valid results.
                     study.tell(trial, mv, state=TrialState.COMPLETE)
@@ -184,7 +184,9 @@ class PipelineTuner(BasePipelineTuner):
             study.tell(trial, mv)
 
     def _pretrain_iter_pipeline(self, comp_name: str, config):
-        self.log.debug("setting up base pipeline")
+        _log.debug(
+            "setting up base pipeline %s (tunable component %s)", self.pipeline.meta.name, comp_name
+        )
         pb = PipelineBuilder.from_config(self.pipeline)
         comp_node = pb.node(comp_name)
         assert isinstance(comp_node, ComponentConstructorNode)
@@ -193,10 +195,10 @@ class PipelineTuner(BasePipelineTuner):
         pb.replace_component(comp_name, Placeholder)
         wrapper_pipe = pb.build()
 
-        self.log.info("pre-training pipeline")
+        _log.info("pre-training pipeline %s", self.pipeline.meta.name)
         wrapper_pipe.train(self.data.train)
 
-        self.log.debug("adding untrained scorer", config=config)
+        _log.debug("adding untrained scorer %s (config: %r)", comp_name, config)
         cfg_pipe = self.pipeline.merge_component_configs({comp_name: config})
         pb = PipelineBuilder.from_pipeline(wrapper_pipe)
         pb.replace_component(
@@ -205,33 +207,42 @@ class PipelineTuner(BasePipelineTuner):
         return pb.build()
 
     def _trial_epoch(self, epoch: int, pipeline: Pipeline, trainer: ModelTrainer):
-        elog = self.log.bind(epoch=epoch)
         with Task(f"epoch {epoch}", tags=["tune", "epoch"]) as e_task:
-            elog.debug("beginning training epoch")
+            _log.debug("pipeline %s: beginning training epoch %d", pipeline.name, epoch)
             with Task(f"training epoch {epoch}", tags=["tuning", "epoch", "train"]) as t_task:
                 vals = trainer.train_epoch()
-            elog.debug("epoch training finished", result=vals, duration=t_task.friendly_duration)
+            _log.debug(
+                "epoch %d training finished in %s (result: %s)",
+                epoch,
+                t_task.friendly_duration,
+                vals,
+            )
 
-            elog.debug("generating recommendations", n_queries=len(self.data.test))
+            _log.debug("generating recommendations for epoch %d", epoch)
             with Task(f"measuring epoch {epoch}", tags=["tuning", "epoch", "measure"]) as m_task:
                 metrics = measure_pipeline(self.spec, pipeline, self.data.test)
 
             metrics = {"epoch": epoch} | metrics
             metrics["epoch_train_s"] = t_task.duration
             metrics["epoch_measure_s"] = m_task.duration
-            elog.debug("epoch measurement finished", duration=m_task.friendly_duration)
+            _log.debug("epoch %d measurement finished in %s", epoch, m_task.friendly_duration)
 
-        elog.info(
-            "epoch complete, %s=%.3f",
+        _log.info(
+            "epoch %d complete in %s, %s=%.3f",
+            epoch,
+            e_task.friendly_duration,
             self.metric,
             metrics[self.metric],
-            duration=e_task.friendly_duration,
         )
         return metrics
 
     def _run_simple_trial(self, study: Study, trial: Trial, config):
-        log = _log.bind(pipeline=self.pipeline.meta.name, trial_num=trial.number)
-        log.info("running simple trial", config=config)
+        _log.info(
+            "pipeline %s: running simple trial %d (config: %r)",
+            self.pipeline.meta.name,
+            trial.number,
+            config,
+        )
         comp_name = self.spec.component_name
         assert comp_name is not None
 
@@ -259,19 +270,25 @@ class PipelineTuner(BasePipelineTuner):
         """
         Enqueue the component's default hyperparameters into the study.
         """
-        self.log.debug(
-            "instantiating pipeline to extract defaults", component=self.spec.component_name
+        _log.debug(
+            "instantiating pipeline %s (component %s) to extract defaults",
+            self.pipeline.meta.name,
+            self.spec.component_name,
         )
         pipe = Pipeline.from_config(self.pipeline)
         assert self.spec.component_name is not None
         comp = pipe.component(self.spec.component_name)
         assert comp is not None
         if not isinstance(comp, Component):
-            self.log.warning("component is not pipeline", component=self.spec.component_name)
+            _log.warning(
+                "component %s is not in pipeline %s",
+                self.spec.component_name,
+                self.pipeline.meta.name,
+            )
             return
 
         point = SearchPoint.defaults(self.spec.space[self.spec.component_name], comp.dump_config())
-        self.log.info("enqueueing default point", config=point.to_config())
+        _log.info("enqueueing default point %r", point.to_config())
         study.enqueue_trial(
             point.params,
             user_attrs={
@@ -284,7 +301,7 @@ class PipelineTuner(BasePipelineTuner):
         # we have exactly one
         for space in self.spec.space.values():
             point = SearchPoint.ask(space, trial)
-            self.log.info("sampled search point", config=point.to_config())
+            _log.info("sampled search point %r", point.to_config())
             return point
 
         raise RuntimeError("empty search space")
@@ -308,10 +325,9 @@ class CompositePruner(BasePruner):
 
     def prune(self, study, trial):
         step = trial.last_step
-        log = _log.bind(trial_num=trial.number, epoch=step)
-        log.debug("checking whether to prune trial")
+        _log.debug("checking whether to prune trial %d of epoch %d", trial.number, step)
         if self.median.prune(study, trial):
-            log.debug("pruning by median rule")
+            _log.debug("epoch %d: trial %d: pruning by median rule", trial.number, step)
             return True
 
         if step is None:
@@ -327,7 +343,7 @@ class CompositePruner(BasePruner):
             trial.intermediate_values[i] for i in range(step + 1) if i in trial.intermediate_values
         ]
         if plateau.should_stop(metrics):
-            log.debug("pruning by plateau")
+            _log.debug("epoch %d: trial %d: pruning by plateau", trial.number, step)
             return True
 
         return False

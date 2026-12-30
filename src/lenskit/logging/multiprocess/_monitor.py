@@ -155,7 +155,7 @@ class Monitor:
         self.refreshables = {}
         self.record_sinks = {}
 
-        _log.bind(address=addr).info("monitor ready")
+        _log.info("monitor ready at %s", addr)
 
     def add_refreshable(self, obj: MonitorRefreshable) -> UUID:
         uuid = uuid4()
@@ -200,16 +200,15 @@ class Monitor:
                 self._backend.msg_condition.wait(timeout)
 
     def shutdown(self):
-        log = _log.bind()
         try:
-            log.debug("requesting monitor shutdown")
+            _log.debug("requesting monitor shutdown")
             self._signal.send(b"shutdown")
             self._signal.close()
 
-            log.debug("waiting for monitor thread to shut down")
+            _log.debug("waiting for monitor thread to shut down")
             self._backend.join()
 
-            log.debug("monitor shut down")
+            _log.debug("monitor shut down")
             self.zmq.term()
         except Exception as e:
             self.zmq.destroy()
@@ -225,8 +224,7 @@ class Monitor:
         else:
             port = sock.bind_to_random_port("tcp://127.0.0.1")
             addr = f"tcp://127.0.0.1:{port}"
-        log = _log.bind(address=addr)
-        log.debug("bound listener socket")
+        _log.debug("bound listener socket to %s", addr)
         return addr, sock
 
 
@@ -312,15 +310,14 @@ class MonitorThread(threading.Thread):
 
     def _handle_signal(self):
         sig_msg = self.signal.recv()
-        log = _log.bind(signal=sig_msg)
         match sig_msg:
             case b"":
-                log.debug("stray empty message")
+                _log.debug("stray empty message")
             case b"shutdown":
-                log.debug("initiating shutdown")
+                _log.debug("initiating shutdown")
                 self.state = MonitorState.DRAINING
             case _:
-                log.warning("unknown signal")
+                _log.warning("unknown signal %s", sig_msg)
 
     def _handle_log_message(self):
         assert self.log_sock is not None

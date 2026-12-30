@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -32,6 +33,24 @@ class WarningBatch:
     first_time: float
     last_time: float = 0
     count: int = 0
+
+
+def batchable_warning(logger: Any, key: str, msg: str, *args: Any, **kwargs: Any) -> None:
+    collector = _warning_batch.get()
+    if collector is None:
+        logger.warning(msg, *args, **kwargs)
+        return
+
+    with _batch_lock:
+        msg = msg % args
+        batch = collector.setdefault(
+            key,
+            WarningBatch(logger.name, msg, first_time=time.time()),
+        )
+        batch.count += 1
+        batch.last_time = time.time()
+        if batch.count == 1:
+            logger.warning(msg, *args, **kwargs)
 
 
 def collect_warnings(logger: Any, method: str, event_dict: EventDict) -> EventDict:
@@ -96,4 +115,4 @@ def _log_warning_batches(batches: Mapping[str, WarningBatch]):
 
         n = batch.count - 1
         log = get_logger(batch.logger)
-        log.warning("warning repeated %d more times: %s", n, batch.message, count=n)
+        log.warning("similar warning repeated %d more times: %s", n, batch.message, count=n)

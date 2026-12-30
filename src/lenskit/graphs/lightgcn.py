@@ -206,7 +206,6 @@ class LightGCNTrainer(ModelTrainer):
         self.data = data
         self.options = options
         self.device = options.configured_device(gpu_default=True)
-        self.log = _log.bind()
         self.rng = options.random_generator()
 
         _log.info("initializing LightGCN trainer", device=str(self.device))
@@ -256,8 +255,7 @@ class LightGCNTrainer(ModelTrainer):
 
     def train_epoch(self) -> dict[str, float] | None:
         epoch = self.epochs_trained + 1
-        self.log = elog = self.log.bind(epoch=epoch)
-        elog.debug("creating epoch training data")
+        _log.debug("preparing epoch %d", epoch)
         config = self.scorer.config
 
         # permute the data
@@ -269,10 +267,9 @@ class LightGCNTrainer(ModelTrainer):
         tot_loss = torch.tensor(0.0).to(self.device)
         avg_loss = np.nan
         with item_progress(f"Training epoch {epoch}", len(batches), {"loss": ".3f"}) as pb:
-            elog.debug("beginning epoch")
+            _log.debug("beginning epoch %d", epoch)
             for i, (bs, be) in enumerate(batches, start=1):
-                self.log = blog = elog.bind(batch=i)
-                blog.debug("training batch")
+                _log.debug("epoch %d: training batch %d", epoch, i)
 
                 pos = self.edges[:, perm_t[bs:be]]
                 neg = self.matrix.sample_negatives(
@@ -298,7 +295,7 @@ class LightGCNTrainer(ModelTrainer):
                 tot_loss += loss
 
         avg_loss = tot_loss.item() / len(batches)
-        elog.debug("epoch complete", loss=avg_loss)
+        _log.debug("epoch %d complete (avg. loss %f)", epoch, avg_loss)
         self.epochs_trained += 1
         return {"loss": avg_loss}
 

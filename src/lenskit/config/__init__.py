@@ -220,10 +220,9 @@ def locate_configuration_root(
         cwd = Path(cwd)
     cwd = cwd.resolve()
 
-    log = _log.bind(cwd=str(cwd))
-    log.debug("searching for lenskit.toml")
+    _log.debug("searching for lenskit.toml")
     while cwd is not None:
-        log.debug("checking if lenskit.toml exists", dir=str(cwd))
+        _log.debug("checking if lenskit.toml exists in %s", cwd)
         if (cwd / "lenskit.toml").exists():
             return cwd
 

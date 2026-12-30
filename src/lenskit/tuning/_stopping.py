@@ -68,8 +68,7 @@ class PlateauStopRule:
             best = np.minimum.accumulate(metrics)
             mult = -1
 
-        log = _log.bind(n_trials=len(metrics), best=best[-1])
-        log.debug("checking for early stop")
+        _log.debug("checking for early stop after %d iterations", len(metrics))
 
         # compute relative improvement over previous best entry
         imp = metrics[1:] / best[:-1] - 1.0
@@ -78,8 +77,8 @@ class PlateauStopRule:
 
         # check if we have improved enough lately
         if np.all(imp[-self.check_iters :] < self.min_improvement).item():
-            log.debug(f"stopping early, last improvement {imp[-1]:.2%}")
+            _log.debug(f"stopping early, last improvement {imp[-1]:.2%}")
             return True
         else:
-            log.debug(f"continuing, last improvement {imp[-1]:.2%}")
+            _log.debug(f"continuing, last improvement {imp[-1]:.2%}")
             return False

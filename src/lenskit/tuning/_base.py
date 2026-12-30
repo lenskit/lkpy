@@ -73,11 +73,9 @@ class BasePipelineTuner(ABC):
             self.spec.search = self.settings.defaults.merge(self.spec.search)
         self.random_seed = spawn_seed(rng)
 
-        self.log = _log.bind(model=pb.name)
-
         comp_name = self.spec.component_name
         if comp_name is None:
-            self.log.error("multi-component search is not yet supported")
+            _log.error("multi-component search is not yet supported")
             raise NotImplementedError()
 
         comp = pb.node(comp_name)
@@ -85,8 +83,8 @@ class BasePipelineTuner(ABC):
             case ComponentConstructorNode(constructor=c):
                 self.iterative = isinstance(c, type) and issubclass(c, UsesTrainer)
             case _:
-                self.log.error("non-class component cannot be searched", component=comp_name)
-                self.log.info("invalid component node: %s", comp)
+                _log.error("non-class component %s cannot be searched", comp_name)
+                _log.info("invalid component node: %s", comp)
                 raise RuntimeError("attempted to search non-class component")
         self.pipe_name = pb.name
 

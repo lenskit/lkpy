@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cached_property
 from typing import Literal
 
 import numpy as np
@@ -133,6 +134,20 @@ class RecQuery:
             return cls(user_id=data)
         else:  # pragma: nocover
             raise TypeError(f"invalid query input (type {type(data)})")
+
+    @cached_property
+    def label(self) -> str:
+        """
+        Return a label for this query, primarily for logging purposes.
+
+        The label is derived from the query ID if available, otherwise the user ID.
+        """
+        if self.query_id is not None:
+            return f"query {self.query_id}"
+        elif self.user_id is not None:
+            return f"user {self.user_id}"
+        else:
+            return "unlabeled query"
 
     @property
     def query_items(self) -> ItemList | None:

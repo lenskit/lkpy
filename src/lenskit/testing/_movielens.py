@@ -80,7 +80,6 @@ def ml_ds(ml_ds_unchecked: Dataset) -> Generator[Dataset]:
     .. note::
         This is imported in ``conftest.py`` so it is always available in LensKit tests.
     """
-    log = _log.bind()
 
     ds = ml_ds_unchecked
     old_rates = ds.interaction_matrix(format="pandas", field="rating", original_ids=True).copy(
@@ -96,7 +95,7 @@ def ml_ds(ml_ds_unchecked: Dataset) -> Generator[Dataset]:
     assert rates["rating"].values == pytest.approx(old_rates["rating"].values)
 
     for col in old_ustats.columns:
-        log.info("checking user stats column", column=col)
+        _log.info("checking user stats column", column=col)
         if isinstance(ustats[col].values.dtype, np.floating):
             assert ustats[col].values == pytest.approx(old_ustats[col].values)
         else:

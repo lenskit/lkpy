@@ -31,34 +31,31 @@ def describe(format: str | None, markdown: bool, path: list[Path]):
     Describe a data set.
     """
 
-    if len(path) == 1:
-        log = _log.bind(path=str(path[0]))
-    else:
-        log = _log.bind(path=[str(p) for p in path])
+    _log.warn("The describe command is not yet well-defined.")
 
     match format:
         case None:
-            log.info("loading LensKit native data")
+            _log.info("loading LensKit native data")
             data = Dataset.load(path[0])
         case "movielens":
             from lenskit.data.sources.movielens import load_movielens
 
-            log.info("loading MovieLens data")
+            _log.info("loading MovieLens data")
             data = load_movielens(path[0])
         case "amazon":
             from lenskit.data.sources.amazon import load_amazon_ratings
 
-            log.info("loading Amazon data")
+            _log.info("loading Amazon data")
             data = load_amazon_ratings(path[0])
         case "steam":
             from lenskit.data.sources.steam import load_steam
 
-            log.info("loading Steam data")
+            _log.info("loading Steam data")
             data = load_steam(*path)
         case "ambar":
             from lenskit.data.sources.ambar import load_ambar
 
-            log.info("loading AMBAR data")
+            _log.info("loading AMBAR data")
             data = load_ambar(path[0])
         case _:
             raise ValueError(f"unknown data format {format}")
