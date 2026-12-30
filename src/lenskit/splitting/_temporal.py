@@ -60,14 +60,12 @@ def split_global_time(
     Returns:
         The data splits.
     """
-    log = _log.bind(n_records=data.interaction_count)
     if isinstance(time, (str, int, float, dt.datetime)):
         times = [_make_time(time)]
         rv = "single"
     else:
         times = [_make_time(t) for t in time]
         rv = "sequence"
-        log = log.bind(n_splits=len(times))
 
     iname = data.default_interaction_class()
     matrix = data.interactions().pandas(ids=True)
@@ -78,17 +76,16 @@ def split_global_time(
     # ts_col = np.asarray(ts_col)
 
     if ts_col.dtype.kind in ("i", "u", "f"):
-        log.debug("converting query timestamps")
+        _log.debug("converting query timestamps")
         times = [t.timestamp() for t in times]
 
     results = []
     for i, t in enumerate(times):
-        tlog = log.bind(number=i, test_start=t)
-        tlog.debug("creating initial split")
+        _log.debug("%s: creating split %d at %s", data.name, i, t)
         mask = ts_col >= t
         train_build = DatasetBuilder(data)
         train_build.filter_interactions(iname, max_time=t)
-        tlog.debug("building training data set")
+        _log.debug("building training data set")
         train_ds = train_build.build()
 
         t2 = end
@@ -98,8 +95,7 @@ def split_global_time(
         if t2 is None:
             test = matrix[mask]
         else:
-            tlog = tlog.bind(test_end=t2)
-            tlog.debug("filtering test data for upper bound")
+            _log.debug("filtering test data for upper bound %s", t2)
             test = matrix[mask & (ts_col < t2)]
 
         if filter_test_users:
@@ -109,9 +105,9 @@ def split_global_time(
             train_users = user_data.index[user_data["count"] >= filter_test_users]
             test = test[test["user_id"].isin(train_users)]
 
-        tlog.debug("building testing item lists")
+        _log.debug("building testing item lists")
         test_ilc = ItemListCollection.from_df(test, ["user_id"])
-        tlog.debug("built split with %d train interactions", train_ds.interaction_count)
+        _log.debug("built split with %d train interactions", train_ds.interaction_count)
         results.append(TTSplit(train_ds, test_ilc))
 
     if rv == "sequence":
