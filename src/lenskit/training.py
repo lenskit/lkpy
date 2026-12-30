@@ -300,14 +300,13 @@ class UsesTrainer[OUT = ItemList](Component[OUT], ABC, Trainable):
         self.trained_epochs = 0
 
         mod_path = make_importable_path(self.__class__, final_sep=".")
-        log = _log.bind(model=mod_path)
-        log.info("training model")
+        _log.info("training model for %s", mod_path)
         n = self.expected_training_epochs
         assert n is not None, "no training epochs configured"
-        log.debug("creating model trainer")
+        _log.debug("%s: creating model trainer", mod_path)
         trainer = self.create_trainer(data, options)
 
-        log.info("trainer initialized, beginning epochs")
+        _log.info("%s: trainer initialized, beginning epochs", mod_path)
         with item_progress("Training epochs", total=n) as pb:
             start = perf_counter()
             for i in range(1, n + 1):
@@ -315,15 +314,15 @@ class UsesTrainer[OUT = ItemList](Component[OUT], ABC, Trainable):
                 metrics = metrics or {}
                 now = perf_counter()
                 elapsed = now - start
-                log.info("finished epoch", time=elapsed, epoch=i, **metrics)
+                _log.info("%s: finished epoch", mod_path, time=elapsed, epoch=i, **metrics)
                 self.trained_epochs += 1
                 start = now
                 pb.update()
 
-        log.info("finalizing model training")
+        _log.info("%s: finalizing model training", mod_path)
         trainer.finalize()
 
-        log.info("model training finished", epochs=self.trained_epochs)
+        _log.info("%s: model training finished", mod_path, epochs=self.trained_epochs)
 
     @abstractmethod
     def create_trainer(
