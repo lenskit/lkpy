@@ -164,9 +164,13 @@ class FAIRReranker(Component[ItemList], Trainable):
         """
         self.pmf_cache = {}
 
-        log = _log.bind(alpha=self.config.alpha, n_max=self.config.n)
         timer = Stopwatch()
-        log.info("computing FA*IR thresholds")
+        _log.info(
+            "computing FA*IR thresholds (alpha=%.2f, n=%d, p=%.2f)",
+            self.config.alpha,
+            self.config.n,
+            self.config.p,
+        )
 
         # 1. find α_c
         self.alpha_c = self._binary_search_significance(
@@ -187,7 +191,7 @@ class FAIRReranker(Component[ItemList], Trainable):
         self.protected_attributes = np.equal(prot, True)
         self.vocab = items.vocabulary
 
-        log.info(
+        _log.info(
             "[%s] computed thresholds with p=%.2f, alpha=%.2f → alpha_c=%.8f",
             timer,
             self.config.p,
