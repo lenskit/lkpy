@@ -42,7 +42,6 @@ class DataContainer:
         self._sort_matrix_relationships()
 
     def _sort_matrix_relationships(self):
-        log = _log.bind(dataset=self.schema.name)
         if self._sorted or self.schema.version >= "2025.3":
             return
 
@@ -52,7 +51,7 @@ class DataContainer:
                 tbl = self.tables[name]
                 e_cols = [e + "_num" for e in rel.entities]
                 if not _data_accel.is_sorted_coo(tbl.to_batches(), *e_cols):
-                    log.debug("sorting non-repeating relationship %s", name)
+                    _log.debug("sorting non-repeating relationship %s", name)
                     self.tables[name] = tbl.sort_by([(c, "ascending") for c in e_cols])
 
         self._sorted = True
@@ -75,26 +74,25 @@ class DataContainer:
         from ._summary import save_stats
 
         path = Path(path)
-        log = _log.bind(name=self.schema.name, path=str(path))
-        log.info("saving dataset")
+        _log.info("saving dataset to %s", path)
 
         if path.exists():
-            log.warning("path already exists, removing")
+            _log.warning("%s: path already exists, removing", path)
             rmtree(path)
 
-        log.debug("ensuring path exists")
+        _log.debug("ensuring path %s exists", path)
         path.mkdir(exist_ok=True, parents=True)
 
-        log.debug("writing schema")
+        _log.debug("writing schema")
         with open(path / "schema.json", "wt") as jsf:
             print(self.schema.model_dump_json(), file=jsf)
 
         for name, table in self.tables.items():
-            log.debug("writing table", table=name, rows=table.num_rows)
+            _log.debug("writing table %s (%d rows)", name, table.num_rows)
             write_table(table, path / f"{name}.parquet", compression="zstd")
 
         if summary:
-            log.debug("writing summary file")
+            _log.debug("writing summary file")
             save_stats(self, path / "summary.md")
 
     @classmethod
@@ -103,25 +101,23 @@ class DataContainer:
         Load data from disk.
         """
         path = Path(path)
-        log = _log.bind(path=str(path))
 
         timer = Stopwatch()
-        log.info("loading dataset")
-        log.debug("reading schema")
+        _log.info("loading dataset from %s", path)
+        _log.debug("reading schema")
         schema_file = path / "schema.json"
         schema = DataSchema.model_validate_json(schema_file.read_text(encoding="utf8"))
-        log = log.bind(name=schema.name)
 
         tables = {}
         for name in schema.entities:
-            log.debug("reading entity table %s", name, table=name, time=timer.elapsed())
+            _log.debug("reading entity table %s", name, table=name, time=timer.elapsed())
             tables[name] = read_table(path / f"{name}.parquet").combine_chunks()
 
         for name in schema.relationships:
-            log.debug("reading relationship table %s", name, table=name, time=timer.elapsed())
+            _log.debug("reading relationship table %s", name, table=name, time=timer.elapsed())
             tables[name] = read_table(path / f"{name}.parquet").combine_chunks()
 
-        log.debug("finished loading data set in %s", timer, time=timer.elapsed())
+        _log.debug("finished loading data set in %s", timer, time=timer.elapsed())
         return cls(schema, tables)
 
 

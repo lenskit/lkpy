@@ -355,13 +355,12 @@ class ItemListCollection[K: tuple = GenericKey](ABC):
             mkdir:
                 Whether to create the parent directories if they don't exist.
         """
-        log = _log.bind(path=str(path), n_lists=len(self))
         if mkdir:
-            log.debug("ensuring parent dir exists")
+            _log.debug("%s: ensuring parent dir exists", path)
             Path(path).parent.mkdir(parents=True, exist_ok=True)
 
         if layout == "flat":
-            log.debug("saving flat Parquet file")
+            _log.debug("%s: saving flat Parquet file", path)
             self.to_df().to_parquet(path, compression=compression)
             return
 
@@ -369,7 +368,7 @@ class ItemListCollection[K: tuple = GenericKey](ABC):
         try:
             for batch in self.record_batches(batch_size):
                 if writer is None:
-                    log.debug("opening Parquet writer", schema=batch.schema)
+                    _log.debug("%s: opening Parquet writer", path, schema=batch.schema)
                     writer = ParquetWriter(
                         Path(path), batch.schema, compression=compression or "snappy"
                     )

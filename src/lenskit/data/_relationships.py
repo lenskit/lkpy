@@ -440,10 +440,8 @@ class MatrixRelationshipSet(RelationshipSet):
         self._init_structures()
 
     def _init_structures(self, *, ds_name: str | None = None):
-        log = _log.bind(dataset=ds_name, relationship=self.name)
-
         # order the table to compute the sparse matrix
-        log.debug("setting up entity information")
+        _log.debug("%s:%s: setting up entity information", ds_name, self.name)
         entities = list(self.schema.entities.keys())
         row, col = entities
 
@@ -460,7 +458,7 @@ class MatrixRelationshipSet(RelationshipSet):
         self._coords.extend(self._table.select(e_cols).to_batches())
 
         # compute the row pointers
-        log.debug("computing CSR data")
+        _log.debug("%s:%s: computing CSR data", ds_name, self.name)
         n_rows = len(self.row_vocabulary)
         row_sizes = np.zeros(n_rows + 1, dtype=np.int64)
         self._row_nums = self._table.column(e_cols[0]).combine_chunks()  # type: ignore
@@ -477,7 +475,7 @@ class MatrixRelationshipSet(RelationshipSet):
             shape=(len(self.row_vocabulary), len(self.col_vocabulary)),
         )
 
-        log.debug("relationship set ready to use")
+        _log.debug("%s:%s: relationship set ready to use", ds_name, self.name)
 
     def __getstate__(self):
         return {

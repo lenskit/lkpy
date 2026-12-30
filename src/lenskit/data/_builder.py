@@ -22,10 +22,8 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as pc
-import structlog
 from numpy.typing import ArrayLike, NDArray
 from scipy.sparse import csr_array, sparray
-from structlog.stdlib import BoundLogger
 
 from lenskit._accel import data as _data_accel
 from lenskit.diagnostics import DataError, DataWarning
@@ -89,7 +87,6 @@ class DatasetBuilder:
     The data schema assembled so far.  Do not modify this schema directly.
     """
 
-    _log: structlog.stdlib.BoundLogger
     _tables: dict[str, pa.Table | None]
     _vocabularies: dict[str, Vocabulary]
     # deduplicators for checking for repeated relationships
@@ -115,8 +112,6 @@ class DatasetBuilder:
             self.schema = DataSchema(name=name, entities={"item": EntitySchema()})
             self._tables = {"item": None}
             self._vocabularies = {}
-
-        self._log = _log.bind(ds_name=name)
 
     @property
     def name(self) -> str | None:
@@ -171,7 +166,7 @@ class DatasetBuilder:
 
         check_name(name)
 
-        self._log.debug("adding entity class", class_name=name)
+        _log.debug("adding entity class", class_name=name)
         self.schema.entities[name] = EntitySchema()
         self._tables[name] = None
 
@@ -217,7 +212,7 @@ class DatasetBuilder:
 
         check_name(name)
 
-        self._log.debug("adding relationship class", class_name=name)
+        _log.debug("adding relationship class", class_name=name)
         e_dict: dict[str, str | None]
         if isinstance(entities, Mapping):
             e_dict = dict(entities.items())
@@ -265,7 +260,7 @@ class DatasetBuilder:
         Add entities to the data set.
 
         When constructed with a data frame or table, this method looks for
-        entitiy IDs in the column ``{cls}_id`` (e.g. ``item_id``).  If no such
+        entity IDs in the column ``{cls}_id`` (e.g. ``item_id``).  If no such
         column exists, and the data frame is a Pandas data frame, then item IDs
         are taken from the data frame's index.  A warning is issued if the data
         frame index name is not ``{cls}_id``.
@@ -331,7 +326,6 @@ class DatasetBuilder:
             self.add_entity_class(cls)
 
         id_name = id_col_name(cls)
-        log = self._log.bind(class_name=cls)
 
         # we have a sequence of IDs
         ids: pa.Array = (
@@ -347,7 +341,7 @@ class DatasetBuilder:
         if table is not None:
             schema = pa.unify_schemas([table.schema, schema], promote_options="permissive")
             if not schema.equals(table.schema):
-                log.debug("upgrading existing table schema")
+                _log.debug("%s: upgrading existing table schema", cls)
                 table = table.cast(schema)
         elif pa.types.is_integer(ids.type):
             self.schema.entities[cls].id_type = "int"
@@ -367,7 +361,7 @@ class DatasetBuilder:
             raise DataError("cannot insert duplicate entity IDs")
 
         if not id_type.equals(ids.type):
-            log.debug("casting IDs from type %s to %s", ids.type, id_type)
+            _log.debug("%s: casting IDs from type %s to %s", cls, ids.type, id_type)
             ids = ids.cast(id_type)
 
         if table is not None:
@@ -382,8 +376,9 @@ class DatasetBuilder:
             n_dupes = n - len(fresh_ids)
             raise DataError(f"found {n_dupes} duplicate IDs, but re-inserts not allowed")
 
-        log.debug(
-            "adding %d new IDs (%d existing)",
+        _log.debug(
+            "%s: %d new IDs (%d existing)",
+            cls,
             len(fresh_ids),
             0 if table is None else table.num_rows,
         )
@@ -392,7 +387,7 @@ class DatasetBuilder:
             table = new_tbl
         else:
             table = pa.concat_tables([table, new_tbl], promote_options="permissive")
-        log.debug("have %d entities", table.num_rows)
+        _log.debug("%s: have %d entities", cls, table.num_rows)
 
         self._tables[cls] = table
         self._vocabularies[cls] = Vocabulary(table.column(id_name), name=cls, reorder=False)
@@ -455,8 +450,6 @@ class DatasetBuilder:
 
         table = _convert_relationship_timestamps(table, timestamp_unit)
 
-        log = self._log.bind(class_name=cls, count=table.num_rows)
-
         rc_def = self.schema.relationships.get(cls, None)
         if rc_def is None:
             if entities is None:
@@ -486,7 +479,7 @@ class DatasetBuilder:
             e_type = e_type or alias
             ids = table.column(id_col_name(alias))
             if missing == "insert":
-                log.debug("ensuring all entities exist")
+                _log.debug("%s: %s: ensuring all entities exist", cls, e_type)
                 self.add_entities(e_type, pc.unique(ids), duplicates="update")
             e_tbl = self._tables.get(e_type, None)
             if e_tbl is None:  # pragma: nocover
@@ -519,9 +512,9 @@ class DatasetBuilder:
                     rc_def.attributes[col] = ColumnSpec()
 
         if link_mask is not None:
-            log.debug("filtering links to known entities")
+            _log.debug("%s: filtering links to known entities", cls)
             new_table = new_table.filter(link_mask)
-        log.debug("adding %d new rows", new_table.num_rows)
+        _log.debug("%s: adding %d new rows", cls, new_table.num_rows)
 
         # obtain the current table and unified schema
         cur_table = self._tables[cls]
@@ -531,8 +524,9 @@ class DatasetBuilder:
             )
             if schema != cur_table.schema:
                 if cur_table.num_rows > 0:
-                    log.warning(
-                        "incoming relationship schema does not match current schema, unifying"
+                    _log.warning(
+                        "%s: incoming relationship schema does not match current schema, unifying",
+                        cls,
                     )
                 cur_table = _cast_table(cur_table, schema)
             if schema != new_table.schema:
@@ -542,14 +536,14 @@ class DatasetBuilder:
 
         # concatenate and handle de-duplication as desired
         if remove_repeats == "exact":
-            new_table = self._concat_deduplicate(cls, cur_table, new_table, log)
+            new_table = self._concat_deduplicate(cls, cur_table, new_table)
         elif remove_repeats:
-            new_table = self._concat_filter(cls, link_num_cols, cur_table, new_table, log)
+            new_table = self._concat_filter(cls, link_num_cols, cur_table, new_table)
         elif rc_def.repeats.is_present and allow_repeats:
             if cur_table is not None:
                 new_table = pa.concat_tables([cur_table, new_table])
         else:
-            new_table, n_repeats = self._concat_check(cls, link_num_cols, cur_table, new_table, log)
+            new_table, n_repeats = self._concat_check(cls, link_num_cols, cur_table, new_table)
             if n_repeats > 0:
                 if allow_repeats:
                     rc_def.repeats = AllowableTroolean.PRESENT
@@ -558,13 +552,11 @@ class DatasetBuilder:
                         f"repeated relationships not allowed for relationship class {cls}"
                     )
 
-        log.debug(
-            "saving new relationship table", total_rows=new_table.num_rows, schema=new_table.schema
-        )
+        _log.debug("%s: storing updated relationship table with %d rows", cls, new_table.num_rows)
         self._tables[cls] = new_table
 
     def _concat_deduplicate(
-        self, cls: str, current: pa.Table | None, incoming: pa.Table, log: BoundLogger
+        self, cls: str, current: pa.Table | None, incoming: pa.Table
     ) -> pa.Table:
         """
         Concatenate after filtering incoming entries for exact duplicates.
@@ -574,7 +566,7 @@ class DatasetBuilder:
             dedup = _data_accel.TableDedup(incoming.schema)
             self._rel_dedup[cls] = dedup
 
-        log.debug("de-duplicating incoming relationship table")
+        _log.debug("%s: de-duplicating incoming relationship table", cls)
         new_tbl = pa.Table.from_batches(
             [dedup.dedup_batch(batch) for batch in incoming.to_batches()]
         )
@@ -589,7 +581,6 @@ class DatasetBuilder:
         columns: list[str],
         current: pa.Table | None,
         incoming: pa.Table,
-        log: BoundLogger,
     ) -> tuple[pa.Table, int]:
         """
         Concatenate after checking incoming entries for repeats.
@@ -614,7 +605,6 @@ class DatasetBuilder:
         columns: list[str],
         current: pa.Table | None,
         incoming: pa.Table,
-        log: BoundLogger,
     ) -> pa.Table:
         """
         Concatenate, filtering out repeat interactions.
@@ -1259,12 +1249,11 @@ class DatasetBuilder:
         Returns:
             The constructed data container.
         """
-        log = _log.bind(name=self.name)
-        log.debug("assembling data container")
+        _log.debug("assembling data container for %s", self.name)
         tables = {}
         for n, t in self._tables.items():
             if t is None:
-                log.debug("fabricating empty table %s", n)
+                _log.debug("fabricating empty table %s", n)
                 tables[n] = pa.table({id_col_name(n): pa.array([], type=pa.int64())})
             else:
                 rel = self.schema.relationships.get(n, None)
@@ -1274,7 +1263,7 @@ class DatasetBuilder:
                     if rel.repeats.is_forbidden and len(rel.entities) == 2:
                         e_cols = [e + "_num" for e in rel.entities]
                         if not _data_accel.is_sorted_coo(t.to_batches(), *e_cols):
-                            log.debug("sorting non-repeating relationship %s", n)
+                            _log.debug("sorting non-repeating relationship %s", n)
                             t = t.sort_by([(c, "ascending") for c in e_cols])
 
                 tables[n] = t

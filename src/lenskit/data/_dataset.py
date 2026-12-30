@@ -144,33 +144,32 @@ class Dataset:
 
     def _init_caches(self):
         "Initialize internal caches for this dataset."
-        log = _log.bind(dataset=self.name)
         self._data.normalize()
 
         self._entities = {}
         self._relationships = {}
 
-        log.debug("initializing dataset caches")
+        _log.debug("%s: initializing dataset caches", self.name)
 
         for name, schema in self._data.schema.entities.items():
             tbl = self._data.tables[name]
             id_name = id_col_name(name)
             ids = tbl.column(id_name)
-            log.debug("creating entity vocabulary", entity=name)
+            _log.debug("%s: creating entity vocabulary for %s", self.name, name)
             vocab = Vocabulary(ids, name=name, reorder=False)
-            log.debug("creating entity set", entity=name)
+            _log.debug("%s: creating entity set for %s", self.name, name)
             self._entities[name] = EntitySet(name, schema, vocab, tbl)
 
         for name, schema in self._data.schema.relationships.items():
             tbl = self._data.tables[name]
             relationship_vocab = {e: self.entities(e).vocabulary for e in schema.entities}
             if not schema.repeats.is_present and len(schema.entities) == 2:
-                log.debug("creating matrix relationship set", relationship=name)
+                _log.debug("%s: creating matrix relationship set for %s", self.name, name)
                 self._relationships[name] = MatrixRelationshipSet(
                     name, relationship_vocab, schema, tbl
                 )
             else:
-                log.debug("creating relationship set", relationship=name)
+                _log.debug("%s: creating relationship set for %s", self.name, name)
                 self._relationships[name] = RelationshipSet(name, relationship_vocab, schema, tbl)
 
     @property

@@ -19,7 +19,6 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as pc
 from numpy.typing import ArrayLike, NDArray
-from structlog.stdlib import BoundLogger
 
 from lenskit import _accel
 from lenskit.logging import get_logger, trace
@@ -66,7 +65,6 @@ class Vocabulary:
     "Pandas index view of the vocabulary."
     _hash: str | None
     "Checksum of index data for fast equivalence testing."
-    _log: BoundLogger
 
     def __init__(
         self,
@@ -76,7 +74,6 @@ class Vocabulary:
         reorder: bool = True,
     ):
         self.name = name
-        self._log = _log.bind(entity=name)
         key_arr: pa.Array
         if keys is None:
             key_arr = pa.array([], type=pa.int32())
@@ -172,7 +169,13 @@ class Vocabulary:
 
             nums = self._index.get_indexes(term_arr)
 
-        trace(self._log, "resolved %d IDs, %d invalid", len(cast(Sized, terms)), nums.null_count)
+        trace(
+            _log,
+            "%s: resolved %d IDs, %d invalid",
+            self.name,
+            len(cast(Sized, terms)),
+            nums.null_count,
+        )
         if missing == "error" and nums.null_count:
             raise KeyError(f"{nums.null_count} invalid keys")
         elif missing == "negative":
@@ -298,7 +301,6 @@ class Vocabulary:
         self.name = state["name"]
         self._array = state["array"]
         self._index = _accel.data.IDIndex(self._array)
-        self._log = _log.bind(entity=self.name)
 
     def __str__(self) -> str:
         if self.name:

@@ -67,20 +67,20 @@ def load_ambar(path: Path | str | PathLike[str]) -> Dataset:
         The loaded AMBAR dataset.
     """
     path = Path(path)
-    log = _log.bind(path=str(path))
 
     dsb = DatasetBuilder("ambar")
+    _log.info("reading AMBAR data from %s", path)
 
-    log.debug("reading user info")
+    _log.debug("reading user info")
     users = _read_table(path / "users_info.csv", column_types={"user_id": pa.int64()})
     users = _clean_user_duplicates(users)
     dsb.add_entities("user", users)
 
-    log.debug("reading artist info")
+    _log.debug("reading artist info")
     artists = _read_table(path / "artists_info.csv", column_types={"artist_id": pa.int64()})
     dsb.add_entities("artist", artists)
 
-    log.debug("reading track info")
+    _log.debug("reading track info")
     tracks = _read_table(
         path / "tracks_info.csv",
         column_types={"track_id": pa.int64(), "artist_id": pa.int64()},
@@ -96,7 +96,7 @@ def load_ambar(path: Path | str | PathLike[str]) -> Dataset:
     dsb.add_entities("item", tracks_meta)
     dsb.add_scalar_attribute("item", "artist", track_ids, track_artist_ids)
 
-    log.debug("reading ratings")
+    _log.debug("reading ratings")
     ratings = _read_table(
         path / "ratings_info.csv",
         column_types={"user_id": pa.int64(), "track_id": pa.int64(), "rating": pa.float32()},
@@ -107,7 +107,7 @@ def load_ambar(path: Path | str | PathLike[str]) -> Dataset:
         "rating", ratings, entities=["user", "item"], missing="insert", allow_repeats=True
     )
 
-    log.info(
+    _log.info(
         "loaded AMBAR data",
         n_users=users.num_rows,
         n_tracks=tracks.num_rows,
