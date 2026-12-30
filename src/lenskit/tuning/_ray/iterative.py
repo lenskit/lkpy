@@ -17,7 +17,6 @@ import ray.tune
 import ray.tune.result
 import torch
 from pydantic_core import to_json
-from structlog.stdlib import BoundLogger
 
 from lenskit.logging import Task, get_logger
 from lenskit.logging.multiprocess import send_task
@@ -41,7 +40,6 @@ class IterativeEval(ray.tune.Trainable):
     """
 
     job: TuningJobData
-    log: BoundLogger
     data: TTSplit
     task: Task
 
@@ -53,8 +51,6 @@ class IterativeEval(ray.tune.Trainable):
         self.data = self.job.data
         name = self.job.pipeline.meta.name
 
-        self.log = _log.bind(pipeline=name, dataset=self.job.data_name)
-
         self.task = Task(
             label=f"tune {name}",
             tags=["tune"],
@@ -64,7 +60,7 @@ class IterativeEval(ray.tune.Trainable):
 
         comp_name = self.job.spec.component_name
         assert comp_name is not None
-        self.log.info("setting up base pipeline")
+        _log.info("setting up base pipeline %s", name)
         pb = PipelineBuilder.from_config(self.job.pipeline)
         comp_node = pb.node(comp_name)
         assert isinstance(comp_node, ComponentConstructorNode)
@@ -73,10 +69,10 @@ class IterativeEval(ray.tune.Trainable):
         pb.replace_component(comp_name, Placeholder)
         wrapper_pipe = pb.build()
 
-        self.log.info("pre-training pipeline")
+        _log.info("pre-training pipeline %s on %s", name, self.data.name)
         wrapper_pipe.train(self.data.train)
 
-        self.log.info("adding untrained scorer", config=config)
+        _log.info("adding untrained scorer to %s", name)
         cfg_pipe = self.job.pipeline.merge_component_configs({comp_name: config})
         pb = PipelineBuilder.from_pipeline(wrapper_pipe)
         pb.replace_component(
@@ -93,7 +89,7 @@ class IterativeEval(ray.tune.Trainable):
 
         send_task(self.task)
 
-        self.log.info("creating model trainer", config=self.scorer.config)
+        _log.info("creating model trainer for %s", name)
         options = TrainingOptions(
             rng=make_seed(self.job.random_seed, to_json(self.scorer.dump_config()))
         )
@@ -104,16 +100,20 @@ class IterativeEval(ray.tune.Trainable):
         epoch = self.iteration
         epoch_limit = self.job.spec.search.max_epochs
 
-        elog = self.log.bind(epoch=epoch)
         with Task(f"epoch {self.iteration}", tags=["tuning", "epoch"]) as e_task:
-            elog.debug("beginning training epoch")
+            _log.debug("beginning training epoch %d", epoch)
             with Task(
                 f"training epoch {self.iteration}", tags=["tuning", "epoch", "train"]
             ) as t_task:
                 vals = self.trainer.train_epoch()
-            elog.debug("epoch training finished", result=vals, duration=t_task.friendly_duration)
+            _log.debug(
+                "epoch %d training finished in %s (result: %s)",
+                epoch,
+                t_task.friendly_duration,
+                vals,
+            )
 
-            elog.debug("generating recommendations", n_queries=len(self.data.test))
+            _log.debug("epoch %d: generating %d recommendations", epoch, len(self.data.test))
             with Task(
                 f"measuring epoch {self.iteration}", tags=["tuning", "epoch", "measure"]
             ) as m_task:
@@ -124,14 +124,14 @@ class IterativeEval(ray.tune.Trainable):
 
             metrics["epoch_train_s"] = t_task.duration
             metrics["epoch_measure_s"] = m_task.duration
-            elog.debug("epoch measurement finished", duration=m_task.friendly_duration)
+            _log.debug("epoch %d measurement finished in %s", epoch, m_task.friendly_duration)
 
         if epoch >= epoch_limit - 1:
-            elog.debug("epoch limit hit, terminating")
+            _log.debug("epoch limit hit, terminating")
             metrics[ray.tune.result.DONE] = True
 
         send_task(self.task)
-        elog.info("epoch complete", duration=e_task.friendly_duration)
+        _log.info("epoch %d complete in %s", epoch, e_task.friendly_duration)
         return metrics
 
     def cleanup(self):
@@ -139,23 +139,22 @@ class IterativeEval(ray.tune.Trainable):
 
     def save_checkpoint(self, checkpoint_dir: str):
         cpdir = Path(checkpoint_dir)
-        log = self.log.bind(epoch=self.iteration)
         if isinstance(self.trainer, ParameterContainer):
-            log.info("saving checkpoint")
+            _log.info("saving checkpoint for epoch %d", self.iteration)
             torch.save(
                 self.trainer.get_parameters(),
                 cpdir / "model.pt",
                 pickle_protocol=pickle.HIGHEST_PROTOCOL,
             )
         else:
-            log.warning("trainer does not implement ParameterContainer, pickling")
+            _log.warning("trainer does not implement ParameterContainer, pickling")
             with open(cpdir / "model.pkl", "wb") as pkf:
                 pickle.dump(self.trainer, pkf)
 
     def load_checkpoint(self, checkpoint_dir: str):
         cpdir = Path(checkpoint_dir)
 
-        self.log.info("resuming from checkpoint", epoch=self.iteration)
+        _log.info("resuming from checkpoint for epoch %d", self.iteration)
 
         ptf = cpdir / "model.pt"
         if ptf.exists():

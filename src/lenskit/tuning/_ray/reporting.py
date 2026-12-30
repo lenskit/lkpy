@@ -23,11 +23,11 @@ class TrialProgress:
 
 class StatusCallback(ray.tune.Callback):
     def __init__(self, model: str | None, ds: str | None):
-        self.log = _log.bind(model=model, dataset=ds)
+        pass
 
     def on_trial_result(self, iteration, trials, trial, result, **info):
         metrics = {n: v for (n, v) in result.items() if n in ["RBP", "NDCG", "RecipRank", "RMSE"]}
-        self.log.info("new trial result", iter=iteration, id=trial.trial_id, **metrics)
+        _log.info("new result for iter %d in trial %s (%s)", iteration, trial.trial_id, metrics)
 
 
 class ProgressReport(ray.tune.ProgressReporter):
