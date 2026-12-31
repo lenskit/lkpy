@@ -161,9 +161,9 @@ def tune(
     console.print(f"Best {objective} is [bold red]{best[objective]:.3f}[/bold red]")
     assert results.task.duration is not None
     line = f"[bold magenta]{results.num_trials()}[/bold magenta] trials took [bold cyan]{precisedelta(results.task.duration)}[/bold cyan]"
-    if results.task.system_power:
+    if results.task.system_energy:
         line += " and consumed [bold green]{}[/bold green]".format(
-            human_metric(results.task.system_power / 3600, unit="Wh")
+            human_metric(results.task.system_energy / 3600, unit="Wh")
         )
     console.print(line)
     console.print("Trial result:", best)

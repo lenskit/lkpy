@@ -18,6 +18,11 @@ capabilities:
 -   Tracking resource consumption for recommender experiment tasks (via :class:`Task`).
 -   Collecting log output from subprocesses in process-based parallel computation.
 
+Task records report estimated energy consumption in joules as
+``system_energy``, ``cpu_energy``, and ``gpu_energy``. Older serialized
+records using ``system_power`` (or ``chassis_power``), ``cpu_power``, and
+``gpu_power`` are still accepted when loading a task.
+
 Logging Configuration
 ~~~~~~~~~~~~~~~~~~~~~
 

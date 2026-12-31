@@ -182,19 +182,24 @@ class Task(BaseModel, extra="allow"):
     Peak PyTorch GPU memory usage in bytes.
     """
 
-    system_power: float | None = Field(
-        default=None, validation_alias=AliasChoices("system_power", "chassis_power")
+    system_energy: float | None = Field(
+        default=None,
+        validation_alias=AliasChoices("system_energy", "system_power", "chassis_power"),
     )
     """
-    Estimated total system power consumption (in Joules).
+    Estimated total system energy consumption (in Joules).
     """
-    cpu_power: float | None = None
+    cpu_energy: float | None = Field(
+        default=None, validation_alias=AliasChoices("cpu_energy", "cpu_power")
+    )
     """
-    Estimated CPU power consumption (in Joules).
+    Estimated CPU energy consumption (in Joules).
     """
-    gpu_power: float | None = None
+    gpu_energy: float | None = Field(
+        default=None, validation_alias=AliasChoices("gpu_energy", "gpu_power")
+    )
     """
-    Estimated GPU power consumption (in Joules).
+    Estimated GPU energy consumption (in Joules).
     """
 
     subtasks: Annotated[list[SerializeAsAny[Task]], BeforeValidator(_dict_extract_values)] = Field(  # type: ignore
@@ -397,9 +402,9 @@ class Task(BaseModel, extra="allow"):
         self.peak_memory = elapsed.max_rss
         self.peak_gpu_memory = elapsed.max_gpu
 
-        self.system_power = measure_power("system", elapsed.perf_time)
-        self.cpu_power = measure_power("cpu", elapsed.perf_time)
-        self.gpu_power = measure_power("gpu", elapsed.perf_time)
+        self.system_energy = measure_power("system", elapsed.perf_time)
+        self.cpu_energy = measure_power("cpu", elapsed.perf_time)
+        self.gpu_energy = measure_power("gpu", elapsed.perf_time)
 
         return now
 
