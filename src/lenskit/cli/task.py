@@ -37,6 +37,6 @@ def task(label: str, args: list[str]):  # pragma: nocover
         log.info("running command %s", " ".join(args))
         check_call(args)
 
-    if task.system_power is not None:
-        log.info("task consumed %s", metric(task.system_power / 3600, "Wh"))
+    if task.system_energy is not None:
+        log.info("task consumed %s", metric(task.system_energy / 3600, "Wh"))
     console.print(task)
